@@ -95,6 +95,55 @@ func _build_script() -> void:
 			_at(2.8, "call", func(): _main.get_node("SceneRoot").get_child(0)._on_settings_pressed())
 			_at(3.4, "shot", "menu_settings")
 			_at(3.6, "quit")
+		"dossier":
+			# The dossier with an empty career, then with a full one, then a results screen that ranks up.
+			_at(0.6, "call", func():
+				_career_fill(false)
+				_main.get_node("SceneRoot").get_child(0)._on_dossier_pressed())
+			_at(1.2, "shot", "dossier_empty")
+			_at(1.3, "call", func(): _main.get_node("SceneRoot").get_child(0)._on_dossier_back())
+			_at(1.5, "call", func():
+				_career_fill(true)
+				_main.get_node("SceneRoot").get_child(0)._on_dossier_pressed())
+			_at(2.1, "shot", "dossier_full")
+			_at(2.2, "call", func(): _main._on_bot_requested(1))
+			_at(6.5, "call", func():
+				var game = _stress_game()
+				game._career.round_ended(true, {"tags": [&"ricochet"]}, 1.0, false)
+				game._career.round_ended(false, {"note": &"ricochet"}, 0.0, false))
+			_at(8.0, "shot", "dossier_toasts")
+			_at(8.1, "call", func():
+				var game = _stress_game()
+				game._offline_score[1] = 5
+				game._offline_match_over = true
+				game._report_match_result(1)
+				game.match_finished.emit(1))
+			_at(12.8, "shot", "dossier_results")
+			_at(12.9, "quit")
+		"career_flow":
+			# A whole first-to-5 bot duel (a Hard bot plays P1 against an Easy one) counted for the career, then the
+			# file read back, then a damaged file. Prints CAREER PASS/FAIL lines.
+			_at(0.3, "call", func():
+				_career_fill(false)
+				root.get_node("UserSettings").set_value(&"gameplay_bot_difficulty", 0)
+				_main._on_bot_requested(0))
+			_at(1.0, "call", func(): _stress_game().get_player_by_slot(1).configure_ai_control(1, 2))
+			for i in range(100):
+				_at(4.0 + i * 3.0, "call", func(): _career_flow_tick())
+			_at(305.0, "call", func(): print("CAREER FAIL match never ended"))
+			_at(305.1, "quit")
+		"menu_worlds":
+			# The title screen in every world, then the sandbox pause menu with its world tiles.
+			_at(0.2, "mouse", Vector2(900, 300))
+			for i in range(4):
+				_at(1.4 + i * 0.8, "call", func():
+					var plates: Array = ["mars", "tidewater", "rimefall", "verdant"]
+					_main.get_node("SceneRoot").get_child(0)._backdrop.show_world(StringName(plates[i])))
+				_at(2.1 + i * 0.8, "shot", "menu_world_%d" % i)
+			_at(4.6, "call", func(): _main._on_sandbox_requested())
+			_at(6.2, "action", "pause")
+			_at(6.8, "shot", "menu_world_pause")
+			_at(6.9, "quit")
 		"sandbox":
 			_at(0.5, "call", func(): _main._on_sandbox_requested())
 			_at(1.0, "mouse", Vector2(820, 400))
@@ -2470,6 +2519,62 @@ func _build_script() -> void:
 				var gun = _stress_game().get_player_by_slot(1).get_gun()
 				print("SCOPE laser ", gun.get_ballistics(), " dmg=", gun._get_modified_damage(), " interval=", gun._get_modified_fire_interval(), " laser=", gun._has_laser_scope))
 			_at(2.0, "quit")
+		"world_look":
+			# One world (BF_WORLD) in about three seconds of play: the duel framing, both fighters close up in its
+			# light, the whole arena without HUD, and the results of a fight with a blast in it.
+			var look_world: String = OS.get_environment("BF_WORLD") if OS.has_environment("BF_WORLD") else "verdant"
+			_at(0.2, "call", func(): root.get_node("UserSettings").set_value(&"progress_sandbox_world", look_world))
+			_at(0.4, "call", func(): _main._on_sandbox_requested())
+			_at(0.9, "mouse", Vector2(820, 380))
+			_at(2.0, "shot", "%s_play" % look_world)
+			_at(2.02, "call", func():
+				var p1 = _stress_game().get_player_by_slot(1)
+				p1.global_position += Vector2(0.0, -4.0)
+				_freeze_camera_keep_players(p1.global_position + Vector2(40.0, -30.0), 3.4))
+			_at(2.2, "shot", "%s_fighter" % look_world)
+			_at(2.22, "call", func():
+				var p1 = _stress_game().get_player_by_slot(1)
+				root.get_node("GameJuice").spawn_explosion(p1.global_position + Vector2(130.0, 0.0), 90.0))
+			_at(2.3, "shot", "%s_blast" % look_world)
+			_at(2.42, "shot", "%s_blast2" % look_world)
+			_at(2.56, "shot", "%s_blast3" % look_world)
+			_at(2.58, "call", func(): _freeze_camera(Vector2(get_first_node_in_group(&"map_bounds").bounds.get_center().x, 400), 0.6))
+			_at(2.8, "shot", "%s_overview" % look_world)
+			_at(2.82, "call", func(): root.get_node("UserSettings").set_value(&"progress_sandbox_world", "verdant"))
+			_at(2.9, "quit")
+		"menu_plate":
+			# Source pictures for the main menu's backdrop (see tools/build_menu_plates.py): the world's landscape
+			# without its arena, and a ledge of its ground shot over black and over white, which gives its alpha.
+			var plate_world: String = OS.get_environment("BF_WORLD") if OS.has_environment("BF_WORLD") else "verdant"
+			var plate_script: GDScript = load("res://scenes/maps/world_catalog.gd")
+			var plate_path: String = str(plate_script.WORLDS[StringName(plate_world)]["scene"])
+			_at(0.2, "call", func():
+				root.get_node("UserSettings").set_value(&"progress_sandbox_world", plate_world)
+				_main._background_queue.clear()
+				_main._finish_background_load()
+				_main._scenes[plate_path] = _plate_arena(plate_path, plate_world)
+				if plate_world == "verdant":
+					# The match scene carries this arena itself.
+					var match_scene: Node = (load("res://scenes/game.tscn") as PackedScene).instantiate()
+					var old: Node = match_scene.get_node("Arena")
+					var at_index: int = old.get_index()
+					match_scene.remove_child(old)
+					old.free()
+					var swapped: Node = _main._scenes[plate_path].instantiate()
+					swapped.name = "Arena"
+					match_scene.add_child(swapped)
+					match_scene.move_child(swapped, at_index)
+					swapped.owner = match_scene
+					var repacked: PackedScene = PackedScene.new()
+					repacked.pack(match_scene)
+					match_scene.free()
+					_main._scenes["res://scenes/game.tscn"] = repacked)
+			_at(0.4, "call", func(): _main._on_sandbox_requested())
+			_at(1.4, "call", func(): _plate_hide())
+			_at(2.4, "call", func(): _plate_aim(plate_world))
+			_at(2.5, "shot", "%s_back" % plate_world)
+			_at(2.52, "call", func(): _plate_front(plate_world))
+			_at(2.8, "quit")
 		"bg_look":
 			_at(0.6, "shot", "menu_bg")
 			_at(0.8, "call", func(): root.get_node("UserSettings").set_value(&"progress_sandbox_world", "verdant"))
@@ -2659,6 +2764,128 @@ func _freeze_camera_keep_players(at: Vector2, zoom_level: float) -> void:
 	cam.zoom = Vector2.ONE * zoom_level
 	cam.global_position = at
 	cam.offset = Vector2.ZERO
+
+
+## A career for pictures: nothing yet, or a seasoned one.
+func _career_fill(full: bool) -> void:
+	var career: GDScript = load("res://scenes/career/career.gd")
+	DirAccess.remove_absolute(career.SAVE_PATH)
+	career.reload()
+	if not full:
+		return
+	var record: Dictionary = {"xp": 740, "matches": 34, "wins": 21, "rounds": 118, "shots": 900, "hits": 342, "blocks": 131, "best_streak": 6}
+	for key in record.keys():
+		career.add(key, record[key])
+	for id in [&"wallbang", &"blast", &"slam", &"edge", &"perfect", &"clutch", &"guard", &"longshot"]:
+		career.earn(id)
+	career.wear_pattern(3)
+
+
+func _career_flow_tick() -> void:
+	var game = _stress_game()
+	if game == null or game.get_career_report().is_empty():
+		return
+	var career: GDScript = load("res://scenes/career/career.gd")
+	var report: Dictionary = game.get_career_report()
+	var won: bool = game.get_score_for_slot(1) >= 5
+	var rounds: int = game.get_score_for_slot(1)
+	var expected: int = int(round((25 + rounds * 12 + (45 if won else 0)) * 0.6)) + 40 * report["marks"].size()
+	var check: Callable = func(name: String, ok: bool, detail: Variant) -> void:
+		print("CAREER %s %s %s" % ["PASS" if ok else "FAIL", name, detail])
+	check.call("xp", report["xp_after"] - report["xp_before"] == expected, "%d expected %d" % [report["xp_after"], expected])
+	check.call("counts", career.count("matches") == 1 and career.count("wins") == int(won) and career.count("rounds") == rounds, "won=%s rounds=%d" % [won, rounds])
+	check.call("shots", career.count("shots") == int(game.get_match_stats(1).get("shots", 0)) and career.count("shots") > 0, career.count("shots"))
+	print("CAREER marks ", report["marks"])
+	print("CAREER seen notes ", career._notes)
+	var xp: int = career.count("xp")
+	var marks: int = career.mark_count()
+	career.reload()
+	check.call("reload", career.count("xp") == xp and career.mark_count() == marks, "%d xp %d marks" % [xp, marks])
+	check.call("locked pattern", not career.pattern_unlocked(7), career.rank())
+	var file: FileAccess = FileAccess.open(career.SAVE_PATH, FileAccess.WRITE)
+	file.store_string("[career]\nxp=\"many\"\nmarks=7\nworlds={}\nnotes=[1]\npattern=[]\n")
+	file.close()
+	career.reload()
+	check.call("damaged file", career.count("xp") == 0 and career.pattern() == 0 and career.mark_count() == 0, career.count("xp"))
+	quit()
+
+
+const PLATE_BODY: Dictionary = {"verdant": "StaticBody2D2", "mars": "RightMesa", "tidewater": "RightTower", "rimefall": "RightRampart"}
+## Camera of the landscape shot per world: centre and zoom.
+const PLATE_CAMERA: Dictionary = {"verdant": [Vector2(700, 380), 1.0], "mars": [Vector2(1500, 330), 1.0], "tidewater": [Vector2(-2700, 330), 1.0], "rimefall": [Vector2(1000, 330), 1.0]}
+
+
+## The arena with all its ground replaced by one ledge that runs off to the right.
+func _plate_arena(path: String, world: String) -> PackedScene:
+	var arena: Node = (load(path) as PackedScene).instantiate()
+	var ledge: PackedVector2Array = PackedVector2Array([
+		Vector2(1140, 500), Vector2(2400, 500), Vector2(2400, 1500), Vector2(1190, 1500), Vector2(1176, 640), Vector2(1150, 584), Vector2(1144, 536), Vector2(1128, 512),
+	])
+	for child in arena.get_children():
+		if child.name != PLATE_BODY[world] and (child is StaticBody2D or (child.name.contains("Platform") and child.name != "PlatformSkin")):
+			arena.remove_child(child)
+			child.free()
+	var body: Node2D = arena.get_node(PLATE_BODY[world])
+	for child in body.get_children():
+		if child is Polygon2D or child is CollisionPolygon2D:
+			child.polygon = (body.transform * child.transform).affine_inverse() * ledge
+		elif child is LightOccluder2D:
+			child.free()
+	for unwanted in ["Weather", "Tide", "Sharks", "Columns", "Geyser1", "Geyser2", "AirdropManager", "IceNotice"]:
+		var node: Node = arena.get_node_or_null(unwanted)
+		if node != null:
+			node.free()
+	var packed: PackedScene = PackedScene.new()
+	arena.scene_file_path = ""
+	packed.pack(arena)
+	# Under a path of its own the match scene can carry it as an instance.
+	packed.take_over_path("res://plate_arena_%s.tscn" % world)
+	arena.free()
+	return packed
+
+
+func _plate_hide() -> void:
+	_freeze_camera(Vector2(1140, 400), 1.0)
+	for p in get_nodes_in_group(&"players"):
+		p.process_mode = Node.PROCESS_MODE_DISABLED
+	for node in _stress_game().find_children("*", "CPUParticles2D", true, false):
+		node.visible = false
+	for flies in _stress_game().find_children("Fireflies", "", true, false):
+		flies.visible = false
+
+
+func _plate_aim(world: String) -> void:
+	_freeze_camera(PLATE_CAMERA[world][0], PLATE_CAMERA[world][1])
+	var game: Node = _stress_game()
+	for body in game.find_children("*", "StaticBody2D", true, false):
+		body.visible = false
+	for named in ["PlatformSkin", "Decorations", "WorldLight", "EdgeLight", "Abyss", "ImpactDecals", "MapBorder"]:
+		for node in game.find_children(named, "", true, false):
+			node.visible = false
+
+
+func _plate_front(world: String) -> void:
+	Engine.time_scale = 0.0
+	_freeze_camera(Vector2(1122.5, 433.3), 2.85)
+	var game: Node = _stress_game()
+	for body in game.find_children("*", "StaticBody2D", true, false):
+		body.visible = true
+	for named in ["PlatformSkin", "Decorations", "WorldLight", "EdgeLight"]:
+		for node in game.find_children(named, "", true, false):
+			node.visible = true
+	for environment_name in ["ArenaEnvironment", "Environment"]:
+		for environment in game.find_children(environment_name, "", true, false):
+			for child in environment.get_children():
+				if not child is PointLight2D:
+					child.visible = false
+	game.get_node("ScreenFx").visible = false
+	# Time stands still between the two shots, so grass and lamps match.
+	for shade in [["black", Color.BLACK], ["white", Color.WHITE]]:
+		RenderingServer.set_default_clear_color(shade[1])
+		for _i in range(3):
+			await process_frame
+		_shot_now("%s_%s" % [world, shade[0]])
+	Engine.time_scale = 1.0
 
 
 func _freeze_camera(at: Vector2, zoom_level: float) -> void:

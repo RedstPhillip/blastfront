@@ -19,7 +19,7 @@
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_2nkj5"]
 shader = ExtResource("4_0cu45")
 shader_parameter/noise_tex = ExtResource("5_f8scn")
-shader_parameter/sun_uv = Vector2(0.62, 0.6)
+shader_parameter/sun_uv = Vector2(0.54, 0.6)
 shader_parameter/phobos_uv = Vector2(0.43, 0.435)
 shader_parameter/deimos_uv = Vector2(0.58, 0.36)
 shader_parameter/aspect = 7.391304347826087
@@ -209,14 +209,6 @@ baseline = 330.0
 top_color = Color(0.44, 0.22, 0.15, 1)
 base_color = Color(0.3, 0.14, 0.1, 1)
 seed_value = 37
-
-[node name="NearFill" type="ColorRect" parent="Environment/NearLayer" unique_id=1145604769]
-offset_left = -3400.0
-offset_top = 320.0
-offset_right = 3400.0
-offset_bottom = 1920.0
-mouse_filter = 2
-color = Color(0.3, 0.14, 0.1, 1)
 
 [node name="Abyss" type="ColorRect" parent="Environment" unique_id=1862242466]
 z_index = 12

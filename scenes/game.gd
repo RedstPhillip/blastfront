@@ -28,6 +28,7 @@ var _round_intro_running: bool = false
 var _kill_focus_timer: float = 0.0
 var _kill_focus_position: Vector2 = Vector2.ZERO
 var _match_stats: Dictionary = {}
+var _career: CareerTracker = null
 var _kill_cam: KillCam = null
 
 
@@ -72,11 +73,22 @@ func _ready() -> void:
 		_remove_offline_second_player()
 		_configure_offline_players()
 		_connect_offline_health()
+	var world_light: WorldLight = WorldLight.new()
+	world_light.name = "WorldLight"
+	add_child(world_light)
+	world_light.setup(get_node_or_null(^"Arena") as Node2D, WorldCatalog.active_world_id(), get_node_or_null(^"ScreenFx") as ScreenFx)
+	if NetworkSession.is_bot_duel() or NetworkSession.is_steam_match_active():
+		_career = CareerTracker.new()
+		_career.name = "CareerTracker"
+		add_child(_career)
+		_career.setup(self)
 	_connect_kill_cam()
 	_kill_cam = KillCam.new()
 	add_child(_kill_cam)
 	_kill_cam.setup(self)
 
+	if _local_player != null:
+		_local_player.set_body_pattern(Career.pattern())
 	_set_spawn_positions()
 	_apply_camera_bounds()
 	_camera.make_current()
@@ -141,6 +153,25 @@ func snap_camera_to_kill_cam() -> void:
 
 func get_kill_cam() -> KillCam:
 	return _kill_cam
+
+
+## What this match did for the player's career, once it is over ({} before that and in the sandbox).
+func get_career_report() -> Dictionary:
+	return _career.report if _career != null else {}
+
+
+## The local player took a supply drop (AirdropManager).
+func note_career_drop(slot: int) -> void:
+	if _career != null and slot == NetworkSession.local_player_slot:
+		_career.note_drop()
+
+
+func _track_round(winner_slot: int, kill: Dictionary, match_point_score: int, rival_score: int) -> void:
+	if _career == null or _local_player == null or winner_slot == 0:
+		return
+	var health: HealthComponent = _local_player.health_component
+	var ratio: float = float(health.health) / maxf(float(health.max_health), 1.0)
+	_career.round_ended(winner_slot == NetworkSession.local_player_slot, kill, ratio, rival_score >= match_point_score)
 
 
 ## How victim_slot was just knocked out, for the kill banner's replay (OnlineMatch asks on the host).
@@ -273,6 +304,8 @@ func request_shot(owner: Node, spawn_position: Vector2, direction: Vector2, proj
 
 
 func request_block_state(owner: Node, active: bool, direction: Vector2, cooldown_ratio: float) -> void:
+	if active and _career != null and owner == _local_player:
+		_career.note_block()
 	if not NetworkSession.is_steam_match_active() or _game_sync == null:
 		return
 	if not OnlineMatch.is_playing_set():
@@ -749,14 +782,15 @@ func _on_offline_health_depleted(slot: int) -> void:
 
 	var source_slot: int = GameSettings.PLAYER_TWO_SLOT if slot == GameSettings.PLAYER_ONE_SLOT else GameSettings.PLAYER_ONE_SLOT
 	_offline_score[source_slot] = _offline_score[source_slot] + 1
+	_track_round(source_slot, describe_kill(slot), get_wins_needed() - 1, get_score_for_slot(GameSettings.PLAYER_TWO_SLOT))
 	point_awarded.emit(source_slot)
 
 	if _offline_score[source_slot] >= get_wins_needed():
 		_offline_match_over = true
 		_clear_projectiles()
 		_set_player_controls_enabled(false)
-		match_finished.emit(source_slot)
 		_report_match_result(source_slot)
+		match_finished.emit(source_slot)
 		return
 
 	_set_player_controls_enabled(false)
@@ -815,10 +849,19 @@ func _on_online_phase_changed(next_phase: StringName) -> void:
 		_prepare_online_round()
 	elif next_phase == GameSettings.MATCH_PHASE_KILL_BANNER:
 		_set_player_controls_enabled(false)
+		_track_set_flow_round()
 	elif next_phase == GameSettings.MATCH_PHASE_FINAL:
 		_clear_projectiles()
 		_set_player_controls_enabled(false)
 		_report_match_result(OnlineMatch.final_winner_slot)
+
+
+## In sets the rival is on match point one kill away from the set that decides it.
+func _track_set_flow_round() -> void:
+	var rival: int = GameSettings.PLAYER_TWO_SLOT if NetworkSession.local_player_slot == GameSettings.PLAYER_ONE_SLOT else GameSettings.PLAYER_ONE_SLOT
+	var deciding: bool = int(OnlineMatch.match_points.get(rival, 0)) >= GameSettings.ONLINE_MATCH_SET_WINS_TO_WIN - 1
+	var kills: int = int(OnlineMatch.set_kills.get(rival, 0)) if deciding else 0
+	_track_round(OnlineMatch.last_winner_slot, OnlineMatch.last_kill, GameSettings.ONLINE_SET_KILLS_TO_WIN - 1, kills)
 
 
 ## What Steam friends see while this match runs.
@@ -841,6 +884,8 @@ func _report_match_result(winner_slot: int) -> void:
 	var loser_slot: int = GameSettings.PLAYER_TWO_SLOT if winner_slot == GameSettings.PLAYER_ONE_SLOT else GameSettings.PLAYER_ONE_SLOT
 	var difficulty: int = UserSettings.get_int(UserSettings.BOT_DIFFICULTY) if NetworkSession.is_bot_duel() else -1
 	var loser_points: int = int(OnlineMatch.match_points.get(loser_slot, 0)) if NetworkSession.uses_set_flow() else get_score_for_slot(loser_slot)
+	if _career != null:
+		_career.match_ended(winner_slot == local_slot, difficulty, WorldCatalog.active_world_id())
 	SteamService.report_match_result(winner_slot == local_slot, difficulty, WorldCatalog.active_world_id(), loser_points == 0)
 
 

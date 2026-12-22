@@ -13,6 +13,7 @@ var _band: Control = null
 var _title: Label = null
 var _score: Label = null
 var _stats_row: HBoxContainer = null
+var _career: CareerStrip = null
 var _rematch_button: Button = null
 var _menu_button: Button = null
 var _confetti: CPUParticles2D = null
@@ -79,6 +80,10 @@ func _ready() -> void:
 	_stats_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	_stats_row.add_theme_constant_override("separation", 34)
 	box.add_child(_stats_row)
+	_career = CareerStrip.new()
+	_career.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_career.visible = false
+	box.add_child(_career)
 	var spacer: Control = Control.new()
 	spacer.custom_minimum_size = Vector2(0, 8)
 	box.add_child(spacer)
@@ -113,9 +118,13 @@ func is_shown() -> bool:
 	return _shown
 
 
-func show_result(won: bool, headline_color: Color, score_text: String, stats: Array[Dictionary], can_rematch: bool, rematch_text: String) -> void:
+func show_result(won: bool, headline_color: Color, score_text: String, stats: Array[Dictionary], can_rematch: bool, rematch_text: String, career: Dictionary = {}) -> void:
 	if _shown:
 		return
+	_career.visible = not career.is_empty()
+	if not career.is_empty():
+		_career.play(career, 1.3)
+	_band.queue_redraw()
 	_shown = true
 	visible = true
 	_title.text = "VICTORY" if won else "DEFEAT"
@@ -182,7 +191,7 @@ func _confetti_colors(base: Color) -> Gradient:
 ## A wide ink band behind the result, feathered at its top and bottom like the point banner.
 func _draw_band() -> void:
 	var mid: float = size.y * 0.5
-	var half: float = 190.0
+	var half: float = 228.0 if _career.visible else 190.0
 	var feather: float = 90.0
 	var ink: Color = Color(0.0, 0.012, 0.016, 0.82)
 	var clear: Color = Color(ink.r, ink.g, ink.b, 0.0)

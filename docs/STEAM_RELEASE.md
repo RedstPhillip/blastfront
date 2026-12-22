@@ -52,10 +52,11 @@ Integer stats, *Client* may set them: `STAT_MATCHES_PLAYED`, `STAT_MATCHES_WON`,
 ### Steam Cloud
 
 Auto-Cloud is enough, no code needed. Root *WinAppDataRoaming*, subdirectory
-`Godot/app_userdata/Blastfront`, pattern `settings.cfg`; on Linux root *LinuxHome*, subdirectory
+`Godot/app_userdata/Blastfront`, patterns `settings.cfg` and `career.cfg`; on Linux root *LinuxHome*, subdirectory
 `.local/share/godot/app_userdata/Blastfront`. If you would rather not have "Godot" in the save path, set
 `application/config/use_custom_user_dir` before launch (after launch it would orphan players' settings).
-Research, loadouts and coins are per match by design, so there is no progress file to sync.
+`career.cfg` holds rank, marks, record and body pattern (`scenes/career/career.gd`). Research, loadouts and
+coins are per match by design.
 
 ### Depots and builds
 
@@ -82,6 +83,39 @@ Research, loadouts and coins are per match by design, so there is no progress fi
 - Company and legal lines: `application/company_name` and `application/copyright` in `export_presets.cfg`
   are empty on purpose until the publishing entity is decided; fill them before the release export. EULA
   and privacy policy if you want anything beyond Steam's defaults.
+
+### Store text (draft)
+
+**Short description** (268 of 300 characters)
+
+> Blastfront is a 1v1 2D physics projectile duel. Fire bouncing, wall-drilling, burning, and explosive rounds
+> from merged parts, block with an aimed shield, and slow your rival's time across four worlds. Fight bots,
+> duel a friend over Steam, or test loadouts in sandbox.
+
+**Long description**
+
+> Blastfront is a 1v1 2D physics projectile duel between two round fighters armed with guns.
+>
+> **Combat**
+> Shots follow 2D physics. Rounds bounce off surfaces, drill through walls, burn, and explode. Block incoming
+> fire with an aimed shield. Move across the arena using dashes, slides, wall jumps, and ground slams, and
+> trigger abilities to slow your rival's time.
+>
+> **Weapons and research**
+> Find weapon parts, merge them from MK I to MK III, and combine parts to alter how your weapon fires. Use
+> research to unlock movement and time abilities.
+>
+> **Four worlds**
+> Duels take place across four arenas. Verdant is an evening forest. Mars is set at dusk with geysers and dust
+> storms. Tidewater puts fighters in moonlit ruins with a rising tide and sharks. Rimefall is a frozen lake at
+> night under an aurora with real ice physics.
+>
+> **Modes and support**
+> Play versus a bot on Easy, Normal, or Hard difficulty, start an online duel against a friend over Steam, or
+> test setups in sandbox mode. Kill cam replays review round finishes. Blastfront runs on Windows and Linux, is
+> in English only, and has full gamepad support.
+
+**Tags:** Action, 2D, Shooter, Physics, PvP, Arena Shooter, Multiplayer, Singleplayer, Sandbox, Time Manipulation
 
 ## Before pressing the button
 

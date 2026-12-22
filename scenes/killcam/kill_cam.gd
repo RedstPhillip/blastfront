@@ -272,7 +272,42 @@ func describe_kill(victim_slot: int) -> Dictionary:
 		if not highlight:
 			label = ("Frozen in time" if frozen else "Caught in slow time") + ("" if label == "Knockout" else " · " + label)
 		highlight = true
-	return {"label": label, "highlight": highlight, "victim": victim_slot, "killer": killer}
+	var slowed: bool = (victim_flags & (KillCamRecorder.FLAG_SLOWED | KillCamRecorder.FLAG_FROZEN)) != 0
+	var ways: Array[StringName] = _ways(cause, data, shove["kind"] if shoved else &"", slowed)
+	var lesson: StringName = ways[0] if not ways.is_empty() else (&"poison" if str(data.get("effect", "")) == "poison" else &"")
+	return {
+		"label": label, "highlight": highlight, "victim": victim_slot, "killer": killer,
+		"tags": ways.filter(func(way: StringName) -> bool: return shoved or not way in [&"edge", &"inferno"]),
+		"note": {&"longshot": &"long_range", &"inferno": &"fire"}.get(lesson, lesson),
+	}
+
+
+## The kill in the career's terms (CareerText.MARKS ids), the most telling one first. For the edge and the
+## fire the caller decides whether the rival had a hand in it.
+func _ways(cause: StringName, data: Dictionary, shove_kind: StringName, slowed: bool) -> Array[StringName]:
+	var ways: Array[StringName] = []
+	match cause:
+		&"border":
+			ways.append(&"edge")
+		&"fire":
+			ways.append(&"inferno")
+		&"shark":
+			ways.append(&"shark")
+		&"round":
+			var extensions: Array = data.get("extensions", [])
+			if data.get("bounced", false) == true:
+				ways.append(&"ricochet")
+			if int(data.get("walls", 0)) > 0:
+				ways.append(&"wallbang")
+			if extensions.has("explosive_bullet_mk1") or extensions.has("grenades_mk1"):
+				ways.append(&"blast")
+			if float(data.get("distance", 0.0)) > SNIPER_RANGE:
+				ways.append(&"longshot")
+	if shove_kind == &"slam":
+		ways.push_front(&"slam")
+	if slowed:
+		ways.append(&"slowtime")
+	return ways
 
 
 func _hazard_phrase(cause: StringName, shoved: bool) -> String:
@@ -692,6 +727,8 @@ func _build_puppets() -> void:
 		puppet.collision_layer = 0
 		puppet.collision_mask = 0
 		puppet.get_gun().process_mode = Node.PROCESS_MODE_DISABLED
+		if slot == NetworkSession.local_player_slot:
+			puppet.set_body_pattern(Career.pattern())
 		_puppets.append(puppet)
 
 

@@ -5,7 +5,7 @@ extends Control
 
 const BLUR_SHADER: Shader = preload("res://scenes/menus/pause_blur.gdshader")
 const MENU_WIDTH: float = 312.0
-const WORLD_BUTTON_HEIGHT: float = 40.0
+const WORLD_TILE_SIZE: Vector2 = Vector2(0.0, 46.0)
 
 var _is_paused: bool = false
 # Typed as plain Control on purpose: naming SettingsMenu / LoadoutPage here would compile both pages with
@@ -98,44 +98,37 @@ func _add_button(text: String, callback: Callable) -> Button:
 ## Sandbox only: pick the world. The other world loads behind the usual cover transition and the loadout
 ## carries over.
 func _build_world_row() -> void:
-	# The worlds as a block on the entries' text edge, as wide as the entries; the names say what they are
-	# (the subtitle names the current one), so no caption.
+	# The worlds as a block on the entries' text edge, as wide as the entries; the pictures say what they are,
+	# so no caption.
 	_world_row = MarginContainer.new()
 	_world_row.add_theme_constant_override("margin_left", 26)
 	_world_row.add_theme_constant_override("margin_top", 2)
 	_world_row.add_theme_constant_override("margin_bottom", 4)
 	_world_row.custom_minimum_size = Vector2(MENU_WIDTH, 0.0)
 	_world_row.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	var options: Array[Button] = []
+	var grid: GridContainer = GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var group: ButtonGroup = ButtonGroup.new()
 	for world_id in WorldCatalog.ids():
-		var button: Button = Button.new()
-		button.text = WorldCatalog.display_name(world_id).to_upper()
-		button.custom_minimum_size = Vector2(0.0, WORLD_BUTTON_HEIGHT)
-		button.pressed.connect(_on_world_pressed.bind(world_id))
-		_world_buttons[world_id] = button
-		_buttons.append(button)
-		options.append(button)
+		var tile: WorldTile = WorldTile.create(world_id, WORLD_TILE_SIZE)
+		tile.button_group = group
+		tile.pressed.connect(_on_world_pressed.bind(world_id))
+		_world_buttons[world_id] = tile
+		_buttons.append(tile)
+		grid.add_child(tile)
 	_refresh_world_row()
-	_world_row.add_child(UiStyle.option_grid(options, 8.0))
+	_world_row.add_child(grid)
 	_panel.add_child(_world_row)
 
 
 func _refresh_world_row() -> void:
-	var current: StringName = WorldCatalog.sandbox_world_id()
 	for world_id in _world_buttons.keys():
-		var button: Button = _world_buttons[world_id]
-		UiStyle.style_button(button, false, 14)
-		for state in ["normal", "hover", "pressed", "disabled"]:
-			(button.get_theme_stylebox(state) as StyleBoxFlat).content_margin_left = 8.0
-			(button.get_theme_stylebox(state) as StyleBoxFlat).content_margin_right = 8.0
-		button.add_theme_stylebox_override("focus", UiStyle.focus_frame())
-		if world_id == current:
-			# The world you are on reads as selected (light fill), not as a second call to action.
-			var selected: StyleBoxFlat = UiStyle.with_margins(UiStyle.panel(UiStyle.TEXT), 8, 10)
-			for state in ["normal", "hover", "pressed"]:
-				button.add_theme_stylebox_override(state, selected)
-			for color_name in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color"]:
-				button.add_theme_color_override(color_name, UiStyle.INK)
+		var tile: WorldTile = _world_buttons[world_id]
+		tile.set_pressed_no_signal(world_id == WorldCatalog.sandbox_world_id())
+		tile.queue_redraw()
 
 
 func _on_world_pressed(world_id: StringName) -> void:

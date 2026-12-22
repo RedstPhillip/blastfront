@@ -8,6 +8,8 @@ const SHOW_COUNT: int = 3
 const HOLD_SECONDS: float = 6.5
 const CHIP_HEIGHT: float = 34.0
 const CHIP_GAP: float = 22.0
+## Screen width the two player cards take up along the bottom edge, with a margin.
+const CARDS_WIDTH: float = 680.0
 
 var _row: HBoxContainer = null
 var _tween: Tween = null
@@ -42,8 +44,9 @@ func play(delay: float = 0.6) -> void:
 	_tween.tween_callback(hide)
 
 
+## Between the two player cards; a row too wide for that gap moves up above them.
 func _row_y() -> float:
-	return size.y - 54.0
+	return size.y - (54.0 if _row.size.x < size.x - CARDS_WIDTH else 112.0)
 
 
 func _on_device_changed(_using_gamepad: bool) -> void:

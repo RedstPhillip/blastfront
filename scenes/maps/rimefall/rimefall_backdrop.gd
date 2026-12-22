@@ -8,6 +8,17 @@ extends Node2D
 
 enum Kind { FAR, MID, NEAR }
 
+const RIDGE_SHADER: Shader = preload("res://scenes/maps/environment/ridge.gdshader")
+const NOISE_TEXTURE: Texture2D = preload("res://assets/fx/noise_fbm.png")
+## The moon of rimefall_sky.gdshader in the layers' coordinates.
+const MOON: Vector2 = Vector2(380.0, -235.0)
+## ridge.gdshader per layer; the mist runs relative to the baseline and hides the feet of the range.
+const LOOKS: Dictionary = {
+	Kind.FAR: {&"relief": 0.42, &"relief_scale": Vector2(0.0036, 0.0021), &"bleed": 0.1, &"bleed_radius": 380.0, &"mist_top": -150.0, &"mist_bottom": -46.0, &"mist_strength": 1.0},
+	Kind.MID: {&"relief": 0.55, &"relief_scale": Vector2(0.0042, 0.0026), &"bleed": 0.06, &"bleed_radius": 380.0, &"mist_top": -120.0, &"mist_bottom": -36.0, &"mist_strength": 1.0},
+	Kind.NEAR: {&"relief": 0.4, &"relief_scale": Vector2(0.004, 0.009), &"bleed": 0.03, &"bleed_radius": 380.0, &"mist_top": 20.0, &"mist_bottom": 260.0, &"mist_strength": 0.4},
+}
+
 @export var kind: Kind = Kind.MID
 @export var span: float = 4400.0
 ## Local y of the ground the layer stands on.
@@ -37,7 +48,18 @@ func _ready() -> void:
 			_build_range(Vector2(80.0, 180.0), Vector2(240.0, 470.0), 240.0)
 		Kind.NEAR:
 			_build_forest()
-	_mesh.commit(self, "Silhouettes")
+	var material: ShaderMaterial = ShaderMaterial.new()
+	material.shader = RIDGE_SHADER
+	material.set_shader_parameter(&"noise_tex", NOISE_TEXTURE)
+	material.set_shader_parameter(&"sun_px", MOON)
+	material.set_shader_parameter(&"sun_color", Color(0.8, 0.9, 1.0))
+	material.set_shader_parameter(&"mist_color", ground_color.lerp(Color(0.6, 0.7, 0.92), 0.42 if kind == Kind.MID else 0.3))
+	var settings: Dictionary = LOOKS[kind]
+	for key in settings.keys():
+		material.set_shader_parameter(key, settings[key])
+	material.set_shader_parameter(&"mist_top", baseline + float(settings[&"mist_top"]))
+	material.set_shader_parameter(&"mist_bottom", baseline + float(settings[&"mist_bottom"]))
+	_mesh.commit(self, "Silhouettes", material)
 
 
 # --- Mountains ----------------------------------------------------------------------------------------------
@@ -56,8 +78,22 @@ func _build_range(heights: Vector2, widths: Vector2, spacing: float) -> void:
 	# Tall peaks stand behind: draw them first, then the foothills over their feet.
 	for peak in peaks:
 		_peak(float(peak["x"]), float(peak["w"]), float(peak["h"]))
-	_mesh.box(Rect2(-span * 0.5, baseline - 2.0, span, 44.0), ground_color, ground_color)
+	# The plain rolls, so its horizon never reads as a ruled line between the peaks.
+	var step: float = 60.0
+	var rise: float = _plain_rise(-span * 0.5)
+	for index in range(int(span / step)):
+		var from_x: float = -span * 0.5 + index * step
+		var next_rise: float = _plain_rise(from_x + step)
+		_mesh.polygon(PackedVector2Array([
+			Vector2(from_x, baseline - rise), Vector2(from_x + step, baseline - next_rise),
+			Vector2(from_x + step, baseline + 42.0), Vector2(from_x, baseline + 42.0),
+		]), ground_color)
+		rise = next_rise
 	_mesh.box(Rect2(-span * 0.5, baseline + 42.0, span, 1700.0), ground_color, ground_deep)
+
+
+func _plain_rise(x: float) -> float:
+	return 26.0 + 15.0 * sin(x * 0.0061 + seed_value) + 9.0 * sin(x * 0.0147 + seed_value * 2.3)
 
 
 func _peak(center: float, width: float, height: float) -> void:

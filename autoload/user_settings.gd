@@ -28,6 +28,8 @@ const BOT_PHASE_SHOP: StringName = &"gameplay_bot_phase_shop"
 ## KILL_CAM_HIGHLIGHTS (those plus standout kills); against Easy bots only with KILL_CAM_EASY_BOTS.
 const KILL_CAM: StringName = &"gameplay_kill_cam"
 const KILL_CAM_EASY_BOTS: StringName = &"gameplay_kill_cam_easy_bots"
+## One line after a lost round that names what ended it (CareerTracker).
+const DEBRIEF_NOTES: StringName = &"gameplay_debrief_notes"
 const CONTROLS_HINTS_SEEN: StringName = &"progress_controls_hints_seen"
 const MENU_LAST_CHOICE: StringName = &"progress_menu_last_choice"
 const LOCKER_HELP_SEEN: StringName = &"progress_locker_help_seen"
@@ -170,6 +172,7 @@ func _defaults() -> Dictionary:
 		BOT_PHASE_SHOP: false,
 		KILL_CAM: KILL_CAM_HIGHLIGHTS,
 		KILL_CAM_EASY_BOTS: false,
+		DEBRIEF_NOTES: true,
 		CONTROLS_HINTS_SEEN: 0,
 		MENU_LAST_CHOICE: 0,
 		LOCKER_HELP_SEEN: 0,

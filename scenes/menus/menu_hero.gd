@@ -17,27 +17,44 @@ var _time: float = 0.0
 var _land: float = 0.0
 var _limb_color: Color = Color.WHITE
 var _recoil: float = 0.0
+var _material: ShaderMaterial = null
+
+
+func _init() -> void:
+	_material = ShaderMaterial.new()
+	_material.shader = preload("res://scenes/player/player_body.gdshader")
 
 
 func _ready() -> void:
 	_limb_color = GameSettings.player_color_value(color_id)
 	_gun = Node2D.new()
 	_gun.scale = Vector2(0.95, 0.95) * Vector2(1.0, 1.0 if facing > 0.0 else -1.0)
-	_gun.z_index = -1
+	_gun.show_behind_parent = true
 	_gun.draw.connect(func() -> void: WeaponArt.draw_weapon(_gun, Transform2D.IDENTITY, {}, {"accent": _limb_color}))
 	add_child(_gun)
 	_body = Sprite2D.new()
 	_body.texture = load(BODY_PATH % str(color_id))
 	_body.scale = Vector2.ONE * BODY_SCALE
 	_body.flip_h = facing < 0.0
-	var material: ShaderMaterial = ShaderMaterial.new()
-	material.shader = preload("res://scenes/player/player_body.gdshader")
-	_body.material = material
+	_body.material = _material
 	add_child(_body)
 	_face = PlayerFace.new()
 	_face.body_sprite = _body
 	add_child(_face)
 	_time = phase
+
+
+## Puts the fighter into a world's light; `direction` points towards it.
+func set_light(key: Color, ambient: Color, direction: Vector2) -> void:
+	_material.set_shader_parameter(&"key_color", key)
+	_material.set_shader_parameter(&"ambient_color", ambient)
+	_material.set_shader_parameter(&"light_dir", Vector2(direction.x * facing, direction.y))
+	_material.set_shader_parameter(&"lit", 1.0)
+
+
+## Paint on the body, by its place in CareerText.PATTERNS.
+func set_pattern(index: int) -> void:
+	_material.set_shader_parameter(&"pattern", index)
 
 
 ## Plays a little landing squash, e.g. when the hero drops into the menu.

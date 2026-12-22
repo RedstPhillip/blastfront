@@ -30,6 +30,10 @@ uniform float chrono = 0.0;
 uniform vec2 chrono_center = vec2(0.5);
 uniform float chrono_radius = 0.2;
 uniform float chrono_self = 0.0;
+// The world's sun or moon (screen UV) and the shafts it throws past whatever stands in front of it.
+uniform vec2 sun_uv = vec2(0.5, 0.3);
+uniform float shafts = 0.0;
+uniform vec3 shaft_color : source_color = vec3(1.0, 0.85, 0.6);
 uniform vec3 chrono_color : source_color = vec3(0.64, 0.52, 1.0);
 
 float hash(vec2 p) {
@@ -67,6 +71,35 @@ void fragment() {
 	vec3 blur = b1 * 0.35 + b2 * 0.4 + b3 * 0.25;
 	vec3 bright = max(blur - vec3(bloom_threshold), vec3(0.0)) / (1.0 - bloom_threshold);
 	col += bright * bright * bloom * intensity;
+
+	// Light shafts: march towards the sun through the blurred picture and gather what is bright on the way.
+	// Anything dark in between (platforms, ridges, fighters) cuts the shaft. Jitter hides the steps.
+	if (shafts > 0.0) {
+		vec2 to_sun = sun_uv - uv;
+		float reach = length(to_sun * vec2(aspect, 1.0));
+		float fade = 1.0 - smoothstep(0.35, 1.15, reach);
+		if (fade > 0.0) {
+			vec2 march = to_sun / 8.0;
+			vec2 at = uv + march * hash(SCREEN_UV * 811.0);
+			float gathered = 0.0;
+			float weight = 1.0;
+			for (int i = 0; i < 7; i++) {
+				vec3 s = textureLod(screen_tex, at, 4.0).rgb;
+				gathered += max(dot(s, vec3(0.34, 0.5, 0.16)) - 0.42, 0.0) * weight;
+				weight *= 0.88;
+				at += march;
+			}
+			gathered = gathered / 4.93 * fade;
+			col += shaft_color * gathered * shafts * intensity * (1.0 - 0.55 * dot(col, vec3(0.333)));
+		}
+	}
+
+	// Shoulder: what the bloom pushes past white keeps its colour instead of clipping channel by channel.
+	float peak = max(col.r, max(col.g, col.b));
+	if (peak > 0.85) {
+		float soft = 0.85 + 0.15 * (1.0 - exp(-(peak - 0.85) / 0.3));
+		col = mix(col * soft / peak, vec3(soft), smoothstep(1.1, 2.4, peak) * 0.6);
+	}
 
 	float luma = dot(col, vec3(0.299, 0.587, 0.114));
 	col = mix(vec3(luma), col, mix(1.0, saturation, intensity));

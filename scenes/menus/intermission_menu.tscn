@@ -1,9 +1,8 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://scenes/menus/intermission_menu.gd" id="1_intermission"]
 [ext_resource type="PackedScene" path="res://scenes/ui/loadout/loadout_page.tscn" id="2_loadout"]
 [ext_resource type="PackedScene" path="res://scenes/ui/research/research_page.tscn" id="3_research"]
-[ext_resource type="Texture2D" path="res://assets/main_menu_background.png" id="4_background"]
 [ext_resource type="Script" path="res://scenes/menus/summary_page.gd" id="8_summary"]
 
 [sub_resource type="Gradient" id="Gradient_intermission_vignette"]
@@ -34,7 +33,6 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-texture = ExtResource("4_background")
 expand_mode = 1
 stretch_mode = 6
 

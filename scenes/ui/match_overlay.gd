@@ -304,7 +304,8 @@ func _on_match_finished(winner_slot: int) -> void:
 		"%d — %d" % [left, right],
 		_build_stats(GameSettings.PLAYER_ONE_SLOT),
 		true,
-		"REMATCH"
+		"REMATCH",
+		_game.get_career_report()
 	)
 
 
@@ -320,7 +321,8 @@ func _show_online_results() -> void:
 			"SETS  %d — %d" % [left, right],
 			_build_stats(GameSettings.PLAYER_ONE_SLOT),
 			true,
-			"REMATCH"
+			"REMATCH",
+			_game.get_career_report()
 		)
 		return
 	var can_rematch: bool = NetworkSession.is_host()
@@ -331,7 +333,8 @@ func _show_online_results() -> void:
 		"%d — %d" % [left, right],
 		no_stats,
 		can_rematch,
-		"PLAY AGAIN" if can_rematch else "HOST DECIDES"
+		"PLAY AGAIN" if can_rematch else "HOST DECIDES",
+		_game.get_career_report()
 	)
 
 

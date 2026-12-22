@@ -1,11 +1,10 @@
-[gd_scene load_steps=25 format=3]
+[gd_scene format=3]
 
 [ext_resource type="Script" path="res://scenes/maps/environment/sky_dressing.gd" id="21_sky_dressing"]
 [ext_resource type="Texture2D" path="res://assets/fx/noise_fbm.png" id="20_noise"]
 [ext_resource type="Script" path="res://scenes/maps/environment/parallax_depth.gd" id="1_parallax"]
-[ext_resource type="Shader" path="res://scenes/maps/environment/sky.gdshader" id="2_sky"]
-[ext_resource type="Shader" path="res://scenes/maps/environment/backdrop.gdshader" id="3_backdrop"]
-[ext_resource type="Texture2D" path="res://assets/arena_background.png" id="4_bg"]
+[ext_resource type="Shader" path="res://scenes/maps/environment/verdant_sky.gdshader" id="2_sky"]
+[ext_resource type="Script" path="res://scenes/maps/environment/verdant_backdrop.gd" id="3_backdrop"]
 [ext_resource type="Shader" path="res://scenes/maps/environment/fog.gdshader" id="5_fog"]
 [ext_resource type="Shader" path="res://scenes/maps/environment/abyss.gdshader" id="6_abyss"]
 [ext_resource type="Script" path="res://scenes/maps/environment/searchlight.gd" id="7_searchlight"]
@@ -18,18 +17,7 @@
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_sky"]
 shader = ExtResource("2_sky")
 shader_parameter/noise_tex = ExtResource("20_noise")
-shader_parameter/top_color = Color(0.04, 0.1, 0.11, 1)
-shader_parameter/bottom_color = Color(0.149, 0.306, 0.275, 1)
-shader_parameter/star_density = 0.0035
-shader_parameter/aurora_strength = 0.14
-shader_parameter/aurora_color = Color(0.45, 1, 0.75, 1)
-
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_backdrop"]
-shader = ExtResource("3_backdrop")
-shader_parameter/sky_color = Color(0.149, 0.306, 0.275, 1)
-shader_parameter/top_fade = 0.1
-shader_parameter/haze_strength = 0.08
-shader_parameter/horizon = 0.42
+shader_parameter/sun_px = Vector2(3150, 1322)
 
 [sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_add"]
 blend_mode = 1
@@ -91,60 +79,21 @@ material = SubResource("ShaderMaterial_sky")
 offset_left = -3000.0
 offset_top = -1400.0
 offset_right = 3000.0
-offset_bottom = -480.0
+offset_bottom = 120.0
 mouse_filter = 2
 
-[node name="Backdrop" type="TextureRect" parent="FarLayer"]
-material = SubResource("ShaderMaterial_backdrop")
-offset_left = -1085.0
-offset_top = -500.0
-offset_right = 1085.0
-offset_bottom = 500.0
-mouse_filter = 2
-texture = ExtResource("4_bg")
-expand_mode = 1
-
-[node name="LowFill" type="ColorRect" parent="FarLayer"]
-offset_left = -3000.0
-offset_top = 496.0
-offset_right = 3000.0
-offset_bottom = 2000.0
-mouse_filter = 2
-color = Color(0.059, 0.125, 0.094, 1)
-
-[node name="SkySideLeft" type="ColorRect" parent="FarLayer"]
-offset_left = -3000.0
-offset_top = -481.0
-offset_right = -1084.0
-offset_bottom = 497.0
-mouse_filter = 2
-color = Color(0.09, 0.18, 0.15, 1)
-
-[node name="SkySideRight" type="ColorRect" parent="FarLayer"]
-offset_left = 1084.0
-offset_top = -481.0
-offset_right = 3000.0
-offset_bottom = 497.0
-mouse_filter = 2
-color = Color(0.09, 0.18, 0.15, 1)
-
-[node name="SunGlow" type="Sprite2D" parent="FarLayer"]
-modulate = Color(0.8, 1, 0.85, 0.1)
-material = SubResource("CanvasItemMaterial_add")
-position = Vector2(-6, -95)
-scale = Vector2(5.5, 3.2)
-texture = ExtResource("10_glow")
+[node name="Mountains" type="Node2D" parent="FarLayer"]
+script = ExtResource("3_backdrop")
+kind = 0
+sun = Vector2(150, -78)
+towers = PackedVector2Array(-438, -116, 639, -78)
+seed_value = 12
 
 [node name="SkyDressing" type="Node2D" parent="FarLayer"]
 script = ExtResource("21_sky_dressing")
+sun_position = Vector2(150, -78)
+cloud_count = 0
 cloud_band = Vector2(-560, -380)
-
-[node name="MoonGlow" type="Sprite2D" parent="FarLayer"]
-modulate = Color(0.85, 1, 0.9, 0.3)
-material = SubResource("CanvasItemMaterial_add")
-position = Vector2(240, -329)
-scale = Vector2(1.9, 1.9)
-texture = ExtResource("10_glow")
 
 [node name="SearchlightWest" type="Node2D" parent="FarLayer"]
 position = Vector2(-438, -116)
@@ -178,7 +127,12 @@ mouse_filter = 2
 
 [node name="MidLayer" type="Node2D" parent="."]
 script = ExtResource("1_parallax")
-factor = Vector2(0.6, 0.5)
+factor = Vector2(0.46, 0.38)
+
+[node name="Hills" type="Node2D" parent="MidLayer"]
+script = ExtResource("3_backdrop")
+sun = Vector2(150, -78)
+seed_value = 21
 
 [node name="MidFog" type="ColorRect" parent="MidLayer"]
 material = SubResource("ShaderMaterial_mid_fog")
@@ -187,6 +141,16 @@ offset_top = 40.0
 offset_right = 3200.0
 offset_bottom = 330.0
 mouse_filter = 2
+
+[node name="NearLayer" type="Node2D" parent="."]
+script = ExtResource("1_parallax")
+factor = Vector2(0.66, 0.58)
+
+[node name="Forest" type="Node2D" parent="NearLayer"]
+script = ExtResource("3_backdrop")
+kind = 2
+sun = Vector2(150, -78)
+seed_value = 40
 
 [node name="Abyss" type="ColorRect" parent="."]
 z_index = 12

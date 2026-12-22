@@ -58,6 +58,13 @@ Pillow (`ImageChops.difference`) when a change should be pixel-identical.
 ### Scenarios (cases in `capture.gd` `_build_script()`)
 
 - **Regression set:** `combat flow online_ui ui_quests victory gamepad explosive lo_interact loadout_inter loadout2 world_switch mars_play locker_esc`
+- **Worlds and title screen:** `world_look` (`BF_WORLD`, about 3 s: the duel framing, a fighter close up in the
+  world's light, a blast in three frames, the whole arena without HUD), `menu_worlds` (the title screen in every
+  world and the sandbox pause menu's world tiles), `menu_plate` (source shots for the title screen's pictures; feed
+  them to `tools/build_menu_plates.py` after changing a landscape or its ground)
+- **Career:** `career_flow` (headless: a whole bot duel counted for the career, the file read back, then a damaged
+  file; prints `CAREER PASS/FAIL` lines), `dossier` (the dossier empty and full, mark and debrief notices, the
+  results screen with a rank up)
 - **Screens:** `menu` (main menu, bot panel, settings), `pad_nav` (menus driven only by ui_* actions,
   prints the focused control after every step and shoots each one), `pad_nav_game` (pause menu and sandbox
   loadout as a pad user), `pad_nav_inter` (LB / RB through the between-set pages, d-pad inside them), `controls_tab`, `settings_reset` (prints the tab

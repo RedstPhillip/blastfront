@@ -11,6 +11,8 @@ const TEX_SPARK: Texture2D = preload("res://assets/fx/spark.png")
 const TEX_RING: Texture2D = preload("res://assets/fx/ring.png")
 const TEX_SMOKE: Texture2D = preload("res://assets/fx/smoke.png")
 const TEX_DEBRIS: Texture2D = preload("res://assets/fx/debris.png")
+const TEX_NOISE: Texture2D = preload("res://assets/fx/noise_fbm.png")
+const FIREBALL_SHADER: Shader = preload("res://scenes/effects/fireball.gdshader")
 const TEX_SQUARE: Texture2D = preload("res://assets/particles/square_particle.png")
 
 ## Light layers: 2 = characters, 4 = level geometry. Flashes light both but leave the sky alone.
@@ -21,6 +23,7 @@ const FLASH_LIGHT_MASK: int = 2 | 4
 const POOL_LIMIT: int = 160
 
 static var _additive: CanvasItemMaterial = null
+static var _fireball: ShaderMaterial = null
 static var _gradients: Dictionary = {}
 static var _curves: Dictionary = {}
 static var _pool_host: Node2D = null
@@ -239,6 +242,26 @@ static func glow_flash(parent: Node, color: Color, size: float, duration: float,
 	tween.tween_property(sprite, "scale", Vector2.ONE * base_scale, duration * 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tween.tween_property(sprite, "modulate:a", 0.0, duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tween.chain().tween_callback(sprite.queue_free)
+	return sprite
+
+
+## The burning body of an explosion, `size` across at its widest (see fireball.gdshader).
+static func fireball(parent: Node, size: float, duration: float, z: int = 2) -> Sprite2D:
+	if _fireball == null:
+		_fireball = ShaderMaterial.new()
+		_fireball.shader = FIREBALL_SHADER
+		_fireball.set_shader_parameter(&"noise_tex", TEX_NOISE)
+	var sprite: Sprite2D = Sprite2D.new()
+	sprite.texture = TEX_GLOW
+	sprite.material = _fireball
+	sprite.z_index = z
+	sprite.scale = Vector2.ONE * size / float(TEX_GLOW.get_width())
+	sprite.rotation = randf() * TAU
+	sprite.self_modulate = Color(randf(), 1.0, 1.0, 0.0)
+	parent.add_child(sprite)
+	var tween: Tween = sprite.create_tween().set_speed_scale(spawn_time_scale)
+	tween.tween_property(sprite, "self_modulate:a", 1.0, duration)
+	tween.tween_callback(sprite.queue_free)
 	return sprite
 
 

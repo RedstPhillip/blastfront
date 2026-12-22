@@ -1,24 +1,23 @@
 extends Control
 class_name MainMenu
 
-## Title screen: parallax backdrop, wordmark, menu column, versus-bot setup panel, the two hero characters
-## and a footer with version and Steam status.
+## Title screen: the chosen world with the two fighters in it (MenuBackdrop), wordmark, menu column,
+## versus-bot setup panel and a footer with version and Steam status.
 
 signal sandbox_requested
 signal online_requested
 signal bot_requested(difficulty: int)
 signal exit_requested
 
-const FOG_SHADER: Shader = preload("res://scenes/maps/environment/fog.gdshader")
-const NOISE_TEXTURE: Texture2D = preload("res://assets/fx/noise_fbm.png")
-const PARALLAX_STRENGTH: Vector2 = Vector2(22.0, 12.0)
 const DIFFICULTY_NAMES: Array[String] = ["EASY", "NORMAL", "HARD"]
 const SHOP_NAMES: Array[String] = ["OFF", "ON"]
+const DOSSIER_SCRIPT_PATH: String = "res://scenes/career/dossier_page.gd"
 const BOT_PANEL_X: float = 470.0
 const BOT_LABEL_WIDTH: float = 112.0
+const BOT_PANEL_Y: float = 192.0
 const OPTION_HEIGHT: float = 44.0
+const WORLD_TILE_SIZE: Vector2 = Vector2(0.0, 68.0)
 
-@onready var _background: TextureRect = $Background
 @onready var _menu_root: Control = $MenuRoot
 
 var _buttons: Array[Button] = []
@@ -30,9 +29,11 @@ var _bot_start_button: Button = null
 var _bot_caption: Label = null
 var _steam_label: Label = null
 var _steam_dot: ColorRect = null
-var _heroes: Array[MenuHero] = []
+var _backdrop: MenuBackdrop = null
 var _settings_instance: Control = null
-var _time: float = 0.0
+var _settings_button: Button = null
+var _dossier_button: Button = null
+var _dossier: Control = null
 var _hero_fire_timer: float = 5.0
 var _logo: Label = null
 var _busy: bool = false
@@ -41,8 +42,11 @@ var _bot_panel_tween: Tween = null
 
 func _ready() -> void:
 	_selected_difficulty = clampi(UserSettings.get_int(UserSettings.BOT_DIFFICULTY), 0, DIFFICULTY_NAMES.size() - 1)
-	_build_atmosphere()
-	_build_heroes()
+	_backdrop = MenuBackdrop.new()
+	add_child(_backdrop)
+	move_child(_backdrop, 0)
+	_backdrop.show_world(WorldCatalog.bot_world_id())
+	_backdrop.heroes[0].set_pattern(Career.pattern())
 	_build_menu()
 	_build_bot_panel()
 	_build_footer()
@@ -59,16 +63,10 @@ func _exit_tree() -> void:
 
 
 func _process(delta: float) -> void:
-	_time += delta
-	var viewport_size: Vector2 = get_viewport_rect().size
-	var mouse: Vector2 = get_viewport().get_mouse_position()
-	var offset: Vector2 = ((mouse / viewport_size) - Vector2(0.5, 0.5)) * -PARALLAX_STRENGTH
-	var drift: Vector2 = Vector2(sin(_time * 0.11) * 10.0, cos(_time * 0.09) * 5.0)
-	_background.position = _background.position.lerp(offset + drift - Vector2(40.0, 24.0), 1.0 - exp(-3.0 * delta))
 	_hero_fire_timer -= delta
-	if _hero_fire_timer <= 0.0 and not _heroes.is_empty():
+	if _hero_fire_timer <= 0.0:
 		_hero_fire_timer = randf_range(5.0, 9.0)
-		_heroes[randi() % _heroes.size()].fire()
+		_backdrop.heroes.pick_random().fire()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -97,100 +95,6 @@ func _input(event: InputEvent) -> void:
 
 
 # --- Build -----------------------------------------------------------------------------
-
-func _build_atmosphere() -> void:
-	_background.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	_background.size = get_viewport_rect().size + Vector2(80.0, 48.0)
-	var fog: ColorRect = ColorRect.new()
-	fog.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	fog.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var fog_material: ShaderMaterial = ShaderMaterial.new()
-	fog_material.shader = FOG_SHADER
-	fog_material.set_shader_parameter(&"noise_tex", NOISE_TEXTURE)
-	fog_material.set_shader_parameter(&"fog_color", Color(0.62, 0.72, 0.62))
-	fog_material.set_shader_parameter(&"density", 0.16)
-	fog_material.set_shader_parameter(&"speed", 0.02)
-	fog_material.set_shader_parameter(&"top_softness", 0.6)
-	fog_material.set_shader_parameter(&"bottom_softness", 0.05)
-	fog.material = fog_material
-	add_child(fog)
-	move_child(fog, 1)
-
-	var shade: TextureRect = TextureRect.new()
-	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var gradient: Gradient = Gradient.new()
-	gradient.offsets = PackedFloat32Array([0.0, 0.45, 1.0])
-	gradient.colors = PackedColorArray([Color(0.012, 0.012, 0.011, 0.88), Color(0.012, 0.012, 0.011, 0.45), Color(0.012, 0.012, 0.011, 0.05)])
-	var gradient_texture: GradientTexture2D = GradientTexture2D.new()
-	gradient_texture.gradient = gradient
-	gradient_texture.width = 256
-	gradient_texture.height = 4
-	shade.texture = gradient_texture
-	shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	shade.stretch_mode = TextureRect.STRETCH_SCALE
-	add_child(shade)
-	move_child(shade, 2)
-
-	var vignette: TextureRect = TextureRect.new()
-	vignette.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var vignette_gradient: Gradient = Gradient.new()
-	vignette_gradient.offsets = PackedFloat32Array([0.0, 0.6, 1.0])
-	vignette_gradient.colors = PackedColorArray([Color(0, 0, 0, 0), Color(0, 0, 0, 0.15), Color(0, 0.01, 0.01, 0.65)])
-	var vignette_texture: GradientTexture2D = GradientTexture2D.new()
-	vignette_texture.gradient = vignette_gradient
-	vignette_texture.fill = GradientTexture2D.FILL_RADIAL
-	vignette_texture.fill_from = Vector2(0.5, 0.45)
-	vignette_texture.fill_to = Vector2(1.1, 1.1)
-	vignette.texture = vignette_texture
-	vignette.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	vignette.stretch_mode = TextureRect.STRETCH_SCALE
-	add_child(vignette)
-	move_child(vignette, 3)
-
-	var fireflies: Fireflies = Fireflies.new()
-	fireflies.area = Rect2(Vector2(0.0, 220.0), get_viewport_rect().size - Vector2(0.0, 240.0))
-	fireflies.count = 26
-	fireflies.size_range = Vector2(12.0, 26.0)
-	add_child(fireflies)
-	move_child(fireflies, 4)
-
-
-func _build_heroes() -> void:
-	var viewport_size: Vector2 = get_viewport_rect().size
-	var stage: Node2D = Node2D.new()
-	stage.name = "HeroStage"
-	stage.z_index = 1
-	add_child(stage)
-	move_child(stage, 5)
-	var spotlight: Sprite2D = Sprite2D.new()
-	spotlight.texture = FxLib.TEX_GLOW
-	spotlight.material = FxLib.additive_material()
-	spotlight.modulate = Color(0.85, 1.0, 0.85, 0.16)
-	spotlight.scale = Vector2(5.5, 3.0)
-	spotlight.position = Vector2(viewport_size.x * 0.795, viewport_size.y * 0.62)
-	stage.add_child(spotlight)
-	var ground_shadow: Sprite2D = Sprite2D.new()
-	ground_shadow.texture = FxLib.TEX_SOFT
-	ground_shadow.modulate = Color(0.0, 0.0, 0.0, 0.55)
-	ground_shadow.scale = Vector2(7.5, 0.7)
-	ground_shadow.position = Vector2(viewport_size.x * 0.795, viewport_size.y * 0.62 + 72.0)
-	stage.add_child(ground_shadow)
-	var specs: Array[Dictionary] = [
-		{"color": &"blue", "facing": 1.0, "x": 0.71, "phase": 0.0},
-		{"color": &"red", "facing": -1.0, "x": 0.88, "phase": 1.7},
-	]
-	for spec in specs:
-		var hero: MenuHero = MenuHero.new()
-		hero.color_id = spec["color"]
-		hero.facing = spec["facing"]
-		hero.phase = spec["phase"]
-		hero.position = Vector2(viewport_size.x * float(spec["x"]), viewport_size.y * 0.62)
-		hero.scale = Vector2.ONE * 0.62
-		stage.add_child(hero)
-		_heroes.append(hero)
-
 
 func _build_menu() -> void:
 	_menu_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -223,7 +127,8 @@ func _build_menu() -> void:
 	_add_menu_button(buttons, "VERSUS BOT", _open_bot_panel)
 	_online_button = _add_menu_button(buttons, "ONLINE DUEL", _on_online_pressed)
 	_add_menu_button(buttons, "SANDBOX", _on_sandbox_pressed)
-	_add_menu_button(buttons, "SETTINGS", _on_settings_pressed)
+	_dossier_button = _add_menu_button(buttons, CareerText.MENU, _on_dossier_pressed)
+	_settings_button = _add_menu_button(buttons, "SETTINGS", _on_settings_pressed)
 	_add_menu_button(buttons, "QUIT", _on_exit_pressed)
 
 
@@ -257,20 +162,25 @@ func _add_menu_button(parent: Container, text: String, callback: Callable) -> Bu
 	return button
 
 
-## One labelled row of toggle options in the bot panel. Every row shares the label column and the right
-## edge, the options split the rest evenly.
-func _add_option_row(box: VBoxContainer, label_text: String, names: Array[String], selected: int, on_toggled: Callable) -> Array[Button]:
+## A row of the bot panel: the label column, level with the first line of whatever goes beside it.
+func _add_labelled_row(box: VBoxContainer, label_text: String) -> HBoxContainer:
 	var row: HBoxContainer = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	box.add_child(row)
 	var label: Label = Label.new()
 	UiStyle.style_label(label, UiStyle.FONT_BOLD, 14, UiStyle.TEXT_DIM)
 	label.text = label_text
-	# Level with the first line of options, also when they wrap into a second line.
 	label.custom_minimum_size = Vector2(BOT_LABEL_WIDTH, OPTION_HEIGHT)
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	label.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	row.add_child(label)
+	return row
+
+
+## One labelled row of toggle options in the bot panel. Every row shares the label column and the right
+## edge, the options split the rest evenly.
+func _add_option_row(box: VBoxContainer, label_text: String, names: Array[String], selected: int, on_toggled: Callable) -> Array[Button]:
+	var row: HBoxContainer = _add_labelled_row(box, label_text)
 	var group: ButtonGroup = ButtonGroup.new()
 	var buttons: Array[Button] = []
 	for index in range(names.size()):
@@ -287,9 +197,28 @@ func _add_option_row(box: VBoxContainer, label_text: String, names: Array[String
 	return buttons
 
 
+func _add_world_row(box: VBoxContainer) -> void:
+	var row: HBoxContainer = _add_labelled_row(box, "WORLD")
+	var grid: GridContainer = GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(grid)
+	var group: ButtonGroup = ButtonGroup.new()
+	var ids: Array[StringName] = WorldCatalog.ids()
+	for index in range(ids.size()):
+		var tile: WorldTile = WorldTile.create(ids[index], WORLD_TILE_SIZE)
+		tile.button_group = group
+		tile.set_pressed_no_signal(ids[index] == WorldCatalog.bot_world_id())
+		tile.toggled.connect(_on_world_toggled.bind(index))
+		grid.add_child(tile)
+
+
 func _on_world_toggled(pressed: bool, index: int) -> void:
 	if pressed:
 		UserSettings.set_value(UserSettings.BOT_WORLD, str(WorldCatalog.ids()[index]))
+		_backdrop.show_world(WorldCatalog.ids()[index])
 
 
 func _on_shop_toggled(pressed: bool, index: int) -> void:
@@ -319,7 +248,7 @@ func _slide_button(button: Button, hovered: bool) -> void:
 func _build_bot_panel() -> void:
 	_bot_panel = PanelContainer.new()
 	_bot_panel.add_theme_stylebox_override("panel", UiStyle.with_shadow(UiStyle.with_margins(UiStyle.panel(UiStyle.PANEL_SOLID), 28, 24), 18, Vector2(0, 8), Color(0, 0, 0, 0.35)))
-	_bot_panel.position = Vector2(BOT_PANEL_X, 236.0)
+	_bot_panel.position = Vector2(BOT_PANEL_X, BOT_PANEL_Y)
 	_bot_panel.custom_minimum_size = Vector2(470.0, 0.0)
 	_bot_panel.visible = false
 	_bot_panel.z_index = 2
@@ -339,10 +268,7 @@ func _build_bot_panel() -> void:
 	box.add_child(gap)
 
 	_difficulty_buttons = _add_option_row(box, "DIFFICULTY", DIFFICULTY_NAMES, _selected_difficulty, _on_difficulty_toggled)
-	var world_names: Array[String] = []
-	for world_id in WorldCatalog.ids():
-		world_names.append(WorldCatalog.display_name(world_id).to_upper())
-	_add_option_row(box, "WORLD", world_names, maxi(WorldCatalog.ids().find(WorldCatalog.bot_world_id()), 0), _on_world_toggled)
+	_add_world_row(box)
 	var shop: bool = UserSettings.get_bool(UserSettings.BOT_PHASE_SHOP)
 	_add_option_row(box, "SHOP", SHOP_NAMES, 1 if shop else 0, _on_shop_toggled)
 	_update_caption(shop)
@@ -410,8 +336,8 @@ func _play_intro() -> void:
 		button.modulate.a = 0.0
 		var delay: float = 0.35 + index * 0.06
 		tween.tween_property(button, "modulate:a", 1.0, 0.25).set_delay(delay)
-	for index in range(_heroes.size()):
-		var hero: MenuHero = _heroes[index]
+	for index in range(_backdrop.heroes.size()):
+		var hero: MenuHero = _backdrop.heroes[index]
 		var target_y: float = hero.position.y
 		hero.position.y -= 520.0
 		tween.tween_property(hero, "position:y", target_y, 0.5).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN).set_delay(0.45 + index * 0.18)
@@ -433,7 +359,7 @@ func _remember_choice(index: int) -> void:
 
 func _on_hero_landed(hero: MenuHero) -> void:
 	hero.land()
-	GameJuice.spawn_burst(&"land", hero.global_position + Vector2(0.0, 72.0), Vector2.UP, Color.WHITE, 1.6)
+	GameJuice.spawn_burst(&"land", Vector2(hero.global_position.x, _backdrop.ground_y()), Vector2.UP, Color.WHITE, 1.6)
 	AudioDirector.play(&"land_heavy" if randf() > 0.5 else &"land", -4.0)
 
 
@@ -516,6 +442,26 @@ func _on_exit_pressed() -> void:
 	exit_requested.emit()
 
 
+func _on_dossier_pressed() -> void:
+	_close_bot_panel()
+	AudioDirector.play(&"ui_open")
+	_menu_root.hide()
+	# Loaded when opened: the title screen does not wait for it to compile.
+	_dossier = (load(DOSSIER_SCRIPT_PATH) as GDScript).new() as Control
+	_dossier.z_index = 3
+	add_child(_dossier)
+	_dossier.connect(&"back_pressed", _on_dossier_back)
+
+
+func _on_dossier_back() -> void:
+	_dossier.queue_free()
+	_dossier = null
+	_backdrop.heroes[0].set_pattern(Career.pattern())
+	AudioDirector.play(&"ui_back")
+	_menu_root.show()
+	_dossier_button.grab_focus()
+
+
 func _on_settings_pressed() -> void:
 	_close_bot_panel()
 	AudioDirector.play(&"ui_open")
@@ -535,4 +481,4 @@ func _on_settings_back() -> void:
 		_settings_instance = null
 	AudioDirector.play(&"ui_back")
 	_menu_root.show()
-	_buttons[3].grab_focus()
+	_settings_button.grab_focus()

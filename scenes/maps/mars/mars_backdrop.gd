@@ -2,18 +2,30 @@ class_name MarsBackdrop
 extends Node2D
 
 ## Procedural landscape silhouettes behind the Martian arena, one node per parallax layer: the broad
-## shield volcano and distant ridges far away, flat-topped mesas with sediment bands in the middle, and a
-## dark jagged ridge with boulders up close. Colours fade towards the sky colour with distance. Built
-## once; nothing here runs per frame.
+## shield volcano and distant ridges far away, flat-topped mesas with sediment beds in the middle, and a
+## dark jagged ridge with boulders up close. One mesh per layer, drawn with ridge.gdshader, built once.
 
 enum Kind { FAR, MID, NEAR }
+
+const RIDGE_SHADER: Shader = preload("res://scenes/maps/environment/ridge.gdshader")
+const NOISE_TEXTURE: Texture2D = preload("res://assets/fx/noise_fbm.png")
+## The sun of mars_sky.gdshader in the layers' coordinates.
+const SUN: Vector2 = Vector2(272.0, -148.0)
+## ridge.gdshader per layer; the mist runs relative to the baseline.
+const LOOKS: Dictionary = {
+	Kind.FAR: {&"relief": 0.34, &"relief_scale": Vector2(0.0018, 0.0012), &"rim_strength": 0.6, &"rim_width": 4.0, &"bleed": 0.16, &"bleed_radius": 420.0,
+		&"mist_color": Color(0.84, 0.56, 0.4), &"mist_top": -90.0, &"mist_bottom": 40.0, &"mist_strength": 0.75, &"beds": 0.1},
+	Kind.MID: {&"relief": 0.66, &"relief_scale": Vector2(0.0046, 0.0012), &"rim_strength": 0.7, &"rim_width": 5.0, &"bleed": 0.1, &"bleed_radius": 460.0,
+		&"mist_color": Color(0.76, 0.47, 0.32), &"mist_top": -70.0, &"mist_bottom": 70.0, &"mist_strength": 0.85, &"beds": 0.36, &"bed_height": 15.0},
+	Kind.NEAR: {&"relief": 0.8, &"relief_scale": Vector2(0.0052, 0.0036), &"rim_strength": 0.55, &"rim_width": 5.0, &"bleed": 0.05, &"bleed_radius": 460.0,
+		&"mist_color": Color(0.5, 0.27, 0.19), &"mist_top": 40.0, &"mist_bottom": 330.0, &"mist_strength": 0.6, &"beds": 0.2, &"bed_height": 24.0},
+}
 
 @export var kind: Kind = Kind.MID
 @export var span: float = 5200.0
 @export var baseline: float = 0.0
 @export var top_color: Color = Color(0.62, 0.34, 0.22)
 @export var base_color: Color = Color(0.36, 0.17, 0.11)
-@export var band_color: Color = Color(1.0, 0.8, 0.6, 0.08)
 @export var rim_color: Color = Color(1.0, 0.78, 0.55, 0.35)
 @export var seed_value: int = 7
 
@@ -23,33 +35,25 @@ var _profile_points: PackedVector2Array = PackedVector2Array()
 
 func _ready() -> void:
 	_rng.seed = seed_value
-	var profile: PackedVector2Array = _profile()
-	_profile_points = profile
-	var depth: float = 900.0
-	var polygon: PackedVector2Array = profile.duplicate()
-	polygon.append(Vector2(span * 0.5, baseline + depth))
-	polygon.append(Vector2(-span * 0.5, baseline + depth))
+	_profile_points = _profile()
 	var top_y: float = INF
-	for point in profile:
+	for point in _profile_points:
 		top_y = minf(top_y, point.y)
-	var colors: PackedColorArray = PackedColorArray()
-	for point in polygon:
-		var t: float = clampf((point.y - top_y) / maxf(baseline + 160.0 - top_y, 1.0), 0.0, 1.0)
-		colors.append(top_color.lerp(base_color, t))
-	var body: Polygon2D = Polygon2D.new()
-	body.polygon = polygon
-	body.vertex_colors = colors
-	add_child(body)
-	if kind == Kind.MID:
-		_add_bands(profile)
-	var rim: Line2D = Line2D.new()
-	rim.points = profile
-	rim.width = 1.6 if kind == Kind.NEAR else 1.2
-	rim.default_color = rim_color
-	rim.antialiased = true
-	add_child(rim)
+	var mesh: BackdropMesh = BackdropMesh.new()
+	mesh.lit_skirt(_profile_points, baseline + 900.0, top_color, base_color, top_y, SUN)
 	if kind == Kind.NEAR:
-		_add_boulders(profile)
+		_add_boulders(mesh, _profile_points)
+	var material: ShaderMaterial = ShaderMaterial.new()
+	material.shader = RIDGE_SHADER
+	material.set_shader_parameter(&"noise_tex", NOISE_TEXTURE)
+	material.set_shader_parameter(&"sun_px", SUN)
+	material.set_shader_parameter(&"sun_color", rim_color.lerp(Color(1.0, 0.86, 0.72), 0.5))
+	var settings: Dictionary = LOOKS[kind]
+	for key in settings.keys():
+		material.set_shader_parameter(key, settings[key])
+	material.set_shader_parameter(&"mist_top", baseline + float(settings[&"mist_top"]))
+	material.set_shader_parameter(&"mist_bottom", baseline + float(settings[&"mist_bottom"]))
+	mesh.commit(self, "Silhouette", material)
 
 
 ## Height of the silhouette's top edge at a local x (for placing props on the ground).
@@ -65,7 +69,7 @@ func surface_y(x: float) -> float:
 
 func _profile() -> PackedVector2Array:
 	var points: PackedVector2Array = PackedVector2Array()
-	var step: float = 10.0 if kind != Kind.NEAR else 7.0
+	var step: float = 6.0
 	var x: float = -span * 0.5
 	var mesas: Array = _mesas()
 	var phase_a: float = _rng.randf() * TAU
@@ -85,7 +89,7 @@ func _profile() -> PackedVector2Array:
 					var plateau: float = 1.0 - smoothstep(0.0, 1.0, edge)
 					var tier_edge: float = (absf(x - float(mesa["x"]) - float(mesa["tier_shift"])) - float(mesa["w"]) * float(mesa["tier"]) * 0.5) / (float(mesa["soft"]) * 0.6)
 					var tier: float = (1.0 - smoothstep(0.0, 1.0, tier_edge)) * float(mesa["tier_h"])
-					h = maxf(h, float(mesa["h"]) * plateau + tier + sin(x * 0.05 + float(mesa["x"])) * 1.6)
+					h = maxf(h, float(mesa["h"]) * plateau + tier + sin(x * 0.05 + float(mesa["x"])) * 1.6 - absf(sin(x * 0.13 + float(mesa["w"]))) * 3.4 * plateau)
 			Kind.NEAR:
 				h = 40.0 + sin(x * 0.006 + phase_a) * 26.0 + sin(x * 0.019 + phase_b) * 11.0
 				h += absf(sin(x * 0.043 + phase_a * 2.0)) * 14.0 + _rng.randf_range(-2.0, 2.0)
@@ -110,40 +114,18 @@ func _mesas() -> Array:
 	return mesas
 
 
-## Pale horizontal sediment bands clipped to the mesa silhouettes.
-func _add_bands(profile: PackedVector2Array) -> void:
-	for band in range(6):
-		var y: float = baseline - 30.0 - float(band) * 22.0 - _rng.randf_range(0.0, 8.0)
-		var segment: PackedVector2Array = PackedVector2Array()
-		for point in profile:
-			if point.y < y - 3.0:
-				segment.append(Vector2(point.x, y + sin(point.x * 0.02 + float(band)) * 1.5))
-			elif segment.size() > 1:
-				_add_band_line(segment)
-				segment = PackedVector2Array()
-			else:
-				segment = PackedVector2Array()
-		if segment.size() > 1:
-			_add_band_line(segment)
-
-
-func _add_band_line(points: PackedVector2Array) -> void:
-	var line: Line2D = Line2D.new()
-	line.points = points
-	line.width = _rng.randf_range(1.5, 3.5)
-	line.default_color = band_color
-	add_child(line)
-
-
-func _add_boulders(profile: PackedVector2Array) -> void:
-	for index in range(18):
+func _add_boulders(mesh: BackdropMesh, profile: PackedVector2Array) -> void:
+	for index in range(26):
 		var point: Vector2 = profile[_rng.randi() % profile.size()]
-		var radius: float = _rng.randf_range(6.0, 16.0)
-		var boulder: Polygon2D = Polygon2D.new()
+		var radius: float = _rng.randf_range(5.0, 17.0)
 		var shape: PackedVector2Array = PackedVector2Array()
-		for corner in range(7):
-			var angle: float = TAU * float(corner) / 7.0
-			shape.append(point + Vector2(cos(angle) * radius * _rng.randf_range(0.8, 1.15), sin(angle) * radius * 0.6 * _rng.randf_range(0.8, 1.1) + 2.0))
-		boulder.polygon = shape
-		boulder.color = base_color.lerp(top_color, 0.35)
-		add_child(boulder)
+		for corner in range(9):
+			var angle: float = TAU * float(corner) / 9.0
+			shape.append(point + Vector2(cos(angle) * radius * _rng.randf_range(0.8, 1.15), sin(angle) * radius * 0.62 * _rng.randf_range(0.8, 1.1) + 2.0))
+		var center: Vector2 = point + Vector2(0.0, 2.0)
+		var color: Color = top_color.lerp(base_color, _rng.randf_range(0.1, 0.5))
+		for corner in range(9):
+			var a: Vector2 = shape[corner]
+			var b: Vector2 = shape[(corner + 1) % 9]
+			var facing: float = clampf(((a + b) * 0.5 - center).normalized().dot((SUN - center).normalized()), 0.0, 1.0)
+			mesh.tri_edges(center, a, b, color, color, color, Vector2(radius, facing), Vector2(0.0, facing), Vector2(0.0, facing))

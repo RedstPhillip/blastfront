@@ -304,9 +304,7 @@ func _build_death() -> void:
 
 func _build_explosion() -> void:
 	var p: float = _power
-	_emit({"texture": FxLib.TEX_GLOW, "amount": 10, "lifetime": 0.42, "direction": Vector2.UP, "spread": 180.0,
-		"speed": Vector2(40.0, 140.0) * p, "gravity": Vector2(0, -160), "size": Vector2(0.45, 0.85) * p, "curve": &"pop",
-		"color": Color(1, 1, 1, 1), "fade": &"fire", "additive": true, "radius": 10.0 * p, "z": 3})
+	FxLib.fireball(self, 290.0 * p, 0.6)
 	_emit({"texture": FxLib.TEX_SMOKE, "amount": 12, "lifetime": 1.3, "direction": Vector2.UP, "spread": 180.0,
 		"speed": Vector2(40.0, 160.0) * p, "gravity": Vector2(0, -70), "size": Vector2(0.45, 0.95) * p, "curve": &"puff",
 		"color": Color(0.16, 0.15, 0.15, 0.9), "fade": &"smoke", "spin": Vector2(-50, 50), "damping": Vector2(80, 160),
@@ -317,10 +315,9 @@ func _build_explosion() -> void:
 	_emit({"texture": FxLib.TEX_DEBRIS, "amount": 12, "lifetime": 0.9, "direction": Vector2.UP, "spread": 120.0,
 		"speed": Vector2(200.0, 520.0) * p, "gravity": Vector2(0, 1300), "size": Vector2(0.15, 0.35), "spin": Vector2(-720, 720),
 		"color": WorldConditions.debris_color.lerp(Color(0.12, 0.13, 0.12, 1.0), 0.45), "fade": &"late"})
-	FxLib.ring(self, Color(1.0, 0.85, 0.6, 0.95), 20.0, 230.0 * p, 0.42)
-	FxLib.ring(self, Color(1.0, 1.0, 1.0, 0.5), 10.0, 150.0 * p, 0.25)
-	FxLib.glow_flash(self, Color(1.0, 0.8, 0.45, 1.0), 300.0 * p, 0.4)
-	FxLib.light_flash(self, Color(1.0, 0.65, 0.3), 2.8, 360.0 * p, 0.7)
+	FxLib.ring(self, Color(1.0, 0.8, 0.55, 0.42), 20.0, 270.0 * p, 0.36)
+	FxLib.glow_flash(self, Color(1.0, 0.62, 0.28, 0.6), 380.0 * p, 0.26)
+	FxLib.light_flash(self, Color(1.0, 0.6, 0.28), 1.9, 400.0 * p, 0.7)
 	_track(1.7)
 
 

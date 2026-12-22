@@ -237,6 +237,7 @@ func _build_gameplay_tab() -> void:
 	_slider(page, "Screen shake", UserSettings.SCREEN_SHAKE, 1.5)
 	_toggle(page, "Hit-stop on impacts", UserSettings.HITSTOP)
 	_toggle(page, "Damage numbers", UserSettings.DAMAGE_NUMBERS)
+	_toggle(page, CareerText.NOTES_SETTING, UserSettings.DEBRIEF_NOTES)
 	var particle_index: int = 3
 	for index in range(PARTICLE_LEVELS.size()):
 		if is_equal_approx(PARTICLE_LEVELS[index], UserSettings.get_float(UserSettings.PARTICLES)):

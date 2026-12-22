@@ -282,7 +282,7 @@ func _build_environment() -> void:
 
 	var far: Node2D = _layer(environment, "FarLayer", Vector2(0.18, 0.12))
 	_shader_rect(far, "Sky", Rect2(-3400.0, -700.0, 6800.0, 920.0), "res://scenes/maps/mars/mars_sky.gdshader", {
-		&"noise_tex": noise, &"aspect": 6800.0 / 920.0, &"sun_uv": Vector2(0.62, 0.6),
+		&"noise_tex": noise, &"aspect": 6800.0 / 920.0, &"sun_uv": Vector2(0.54, 0.6),
 		&"phobos_uv": Vector2(0.43, 0.435), &"deimos_uv": Vector2(0.58, 0.36),
 	})
 	_shader_rect(far, "StormWall", Rect2(-2900.0, -260.0, 2700.0, 440.0), "res://scenes/maps/mars/storm_front.gdshader", {
@@ -317,12 +317,6 @@ func _build_environment() -> void:
 
 	var near: Node2D = _layer(environment, "NearLayer", Vector2(0.62, 0.55))
 	_backdrop(near, "Ridge", 2, 330.0, Color(0.44, 0.22, 0.15), Color(0.3, 0.14, 0.1), 37)
-	var near_fill: ColorRect = ColorRect.new()
-	near_fill.position = Vector2(-3400.0, 320.0)
-	near_fill.size = Vector2(6800.0, 1600.0)
-	near_fill.color = Color(0.3, 0.14, 0.1)
-	near_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_add(near, near_fill, "NearFill")
 
 	_shader_rect(environment, "Abyss", Rect2(-900.0, HEIGHT - ABYSS_FADE, WIDTH + 1800.0, 590.0 + ABYSS_FADE), "res://scenes/maps/environment/abyss.gdshader", {
 		&"noise_tex": noise, &"abyss_color": Color(0.09, 0.035, 0.025), &"mist_color": Color(0.78, 0.46, 0.3), &"mist_strength": 0.4,

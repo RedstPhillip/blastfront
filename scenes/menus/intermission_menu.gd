@@ -15,6 +15,7 @@ var _tab_buttons: Array[Button] = []
 
 
 func _ready() -> void:
+	($Background as TextureRect).texture = WorldPlates.back(WorldCatalog.active_world_id())
 	var completed_sets: int = int(OnlineMatch.match_points.get(GameSettings.PLAYER_ONE_SLOT, 0))
 	completed_sets += int(OnlineMatch.match_points.get(GameSettings.PLAYER_TWO_SLOT, 0))
 	RoundRewardInventory.prepare_for_round(completed_sets)

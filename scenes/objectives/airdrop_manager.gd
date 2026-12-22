@@ -341,6 +341,9 @@ func _update_capture(delta: float) -> void:
 		_set_airdrop_captured = true
 		_set_phase(PHASE_CAPTURED)
 		ResearchQuestManager.award_airdrop(_capturing_slot)
+		var world: Node = get_tree().get_first_node_in_group(GameSettings.GAME_WORLD_GROUP)
+		if world != null and world.has_method(&"note_career_drop"):
+			world.note_career_drop(_capturing_slot)
 		_send_state(true)
 		_apply_visual_state()
 		_finish_capture_after_feedback()

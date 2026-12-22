@@ -211,6 +211,8 @@ var _frosty_aura_timer: float = 0.0
 var _face: PlayerFace = null
 var _halo: Sprite2D = null
 var _body_material: ShaderMaterial = null
+var _in_world_light: bool = false
+var _light_direction: Vector2 = Vector2.ZERO
 var _wall_slide_timer: float = 0.0
 ## Dash (Movement research). The burst itself only runs on the owner; remote copies mirror its timers from
 ## the dash packet so the host can honour the protection and the HUD can show the cooldown.
@@ -2725,6 +2727,24 @@ func _refresh_body_color() -> void:
 	_body_sprite.modulate = _get_body_sprite_base_modulate(color_id)
 
 
+## Towards the world's light, for the body's shading (WorldLight sets it every frame). The first call joins
+## the body to that light.
+func set_light_direction(direction: Vector2) -> void:
+	if _body_material == null:
+		return
+	if not _in_world_light:
+		_in_world_light = true
+		var light: WorldLight = WorldLight.current(get_tree())
+		if light != null:
+			light.light_body(_body_material)
+	var local: Vector2 = direction.rotated(-_body_sprite.global_rotation)
+	if _body_sprite.flip_h:
+		local.x = -local.x
+	if local.distance_squared_to(_light_direction) > 0.0004:
+		_light_direction = local
+		_body_material.set_shader_parameter(&"light_dir", local)
+
+
 func _setup_visual_extras() -> void:
 	_body_material = ShaderMaterial.new()
 	_body_material.shader = BODY_SHADER
@@ -2763,6 +2783,11 @@ func _setup_visual_extras() -> void:
 	var time_fx: TimeFieldFx = TimeFieldFx.new()
 	time_fx.name = "TimeFieldFx"
 	add_child(time_fx)
+
+
+## Paint on the body, by its place in CareerText.PATTERNS (see player_body.gdshader).
+func set_body_pattern(index: int) -> void:
+	_body_material.set_shader_parameter(&"pattern", index)
 
 
 func get_face() -> PlayerFace:

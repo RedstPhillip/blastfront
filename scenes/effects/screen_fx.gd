@@ -22,6 +22,7 @@ var _waves: Array[Dictionary] = []
 var _heartbeat_timer: float = 0.0
 var _chrono: float = 0.0
 var _chrono_self: float = 0.0
+var _shafts: float = 0.0
 
 
 func _ready() -> void:
@@ -56,6 +57,25 @@ func shockwave(world_position: Vector2, strength: float, duration: float) -> voi
 ## Drains colour from the scene, e.g. during the round-winning kill.
 func set_desaturate(amount: float) -> void:
 	_desaturate_target = clampf(amount, 0.0, 1.0)
+
+
+## The world's own grade and light colour (see WorldLight.WORLDS).
+func set_world_grade(profile: Dictionary) -> void:
+	for key in [&"shadow_tint", &"highlight_tint", &"saturation", &"contrast"]:
+		_material.set_shader_parameter(key, profile[String(key)])
+	_material.set_shader_parameter(&"shaft_color", profile["color"])
+	_shafts = float(profile["shafts"])
+
+
+## Where the sun stands in the world this frame and how clear the air is (0..1).
+func set_sun(world_position: Vector2, clarity: float) -> void:
+	if not _rect.visible:
+		return
+	var uv: Vector2 = (get_viewport().get_canvas_transform() * world_position) / get_viewport().get_visible_rect().size
+	# Shafts die away as the sun leaves the view: there is nothing bright left to gather.
+	var outside: float = maxf(maxf(-uv.x, uv.x - 1.0), maxf(-uv.y, uv.y - 1.0))
+	_material.set_shader_parameter(&"sun_uv", uv)
+	_material.set_shader_parameter(&"shafts", _shafts * clarity * (1.0 - smoothstep(0.0, 0.25, outside)))
 
 
 func _process(delta: float) -> void:
