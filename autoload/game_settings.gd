@@ -59,6 +59,12 @@ const CAMERA_BOARD_MARGIN_Y: float = 22.0
 ## How strongly the duel camera follows the local player versus the map centre.
 const CAMERA_PLAYER_FOCUS: float = 0.72
 const CAMERA_DUEL_PADDING_X: float = 420.0
+## The close duel view: how near the camera comes, the room (px) kept around the pair, how much closer it
+## has to get before it moves in, and how far it sits above the pair.
+const CAMERA_CLOSE_ZOOM: float = 1.7
+const CAMERA_DUEL_PADDING: Vector2 = Vector2(480.0, 330.0)
+const CAMERA_ZOOM_IN_STEP: float = 1.1
+const CAMERA_DUEL_LIFT: float = -26.0
 const CAMERA_Y: float = 360.0
 const CAMERA_VERTICAL_FOLLOW: float = 0.22
 const DEFAULT_MAP_BOUNDS: Rect2 = Rect2(0.0, 0.0, 2262.0, 720.0)
@@ -242,6 +248,8 @@ const PLAYER_BOUNCE_SPEED: float = 8.0
 const PLAYER_AIR_FOOT_HOVER_MULTIPLIER: float = 0.7
 const PLAYER_AIR_FOOT_LERP_SPEED: float = 10.0
 const PLAYER_VISUAL_ROTATION_SCALE: float = 0.08
+## How far the drawn body leans into a run, on top of the rotation above (which also turns the hitbox).
+const PLAYER_BODY_LEAN: float = 0.2
 const PLAYER_VISUAL_ROTATION_LERP_SPEED: float = 10.0
 const PLAYER_INITIAL_STEP_TIME: float = -1000.0
 const PLAYER_BODY_SCALE_LERP_SPEED: float = 14.0
@@ -287,8 +295,7 @@ const DEFAULT_LIMB_COLOR: Color = Color8(238, 130, 238, 255)
 
 const LEG_UPPER_LENGTH: float = 9.75
 const LEG_LOWER_LENGTH: float = 9.0
-const LEG_LINE_WIDTH: float = 2.25
-const LEG_BEZIER_POINTS: int = 16
+const LEG_BEZIER_POINTS: int = 10
 const LEG_KNEE_SMOOTH: float = 8.0
 const LEG_WALL_HIP_X: float = 8.5
 const LEG_WALL_FOOT_X: float = 15.5
@@ -302,10 +309,9 @@ const IK_MIN_EXTENSION: float = 0.01
 
 const ARM_UPPER_LENGTH: float = 12.5
 const ARM_LOWER_LENGTH: float = 12.0
-const ARM_LINE_WIDTH: float = 2.25
 const ARM_SHOULDER_Y: float = -2.0
 const ARM_SHOULDER_SPREAD: float = 6.75
-const ARM_BEZIER_POINTS: int = 16
+const ARM_BEZIER_POINTS: int = 10
 const ARM_GUARD_HAND_X: float = 30.0
 const ARM_GUARD_HAND_Y: float = 6.5
 const ARM_GUARD_FOLLOW_X: float = 4.0

@@ -146,6 +146,7 @@ footstep = &"step_stone"
 dust_color = Color(0.7, 0.82, 0.82, 0.42)
 debris_color = Color(0.33, 0.39, 0.4, 1)
 border_color = Color(0.42, 0.96, 0.88, 1)
+duel_starts = PackedVector2Array(682, 448, 694, 222, 844, 372)
 
 [node name="MapBounds" type="Node" parent="." unique_id=16466377]
 script = ExtResource("2_ro7ub")

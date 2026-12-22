@@ -116,6 +116,7 @@ gravity_scale = 0.8
 projectile_gravity_scale = 0.72
 projectile_range_scale = 1.3
 border_color = Color(1, 0.68, 0.36, 1)
+duel_starts = PackedVector2Array(580, 414, 770, 345, 710, 528)
 
 [node name="MapBounds" type="Node" parent="." unique_id=790548663]
 script = ExtResource("2_raguh")

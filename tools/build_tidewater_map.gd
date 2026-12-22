@@ -56,6 +56,7 @@ func _build_profile() -> void:
 	profile.projectile_gravity_scale = 1.0
 	profile.projectile_range_scale = 1.0
 	profile.border_color = Color(0.42, 0.96, 0.88)
+	profile.duel_starts = PackedVector2Array([Vector2(682.0, 448.0), Vector2(694.0, 222.0), Vector2(844.0, 372.0)])
 	_add(_root, profile, "MapProfile")
 	_add_bounds()
 

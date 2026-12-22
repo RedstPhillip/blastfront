@@ -209,6 +209,7 @@ var _healing_area_visual_radius: float = 0.0
 var _healing_area_visual_phase: float = 0.0
 var _frosty_aura_timer: float = 0.0
 var _face: PlayerFace = null
+var _headband: FighterHeadband = null
 var _halo: Sprite2D = null
 var _body_material: ShaderMaterial = null
 var _in_world_light: bool = false
@@ -2696,6 +2697,10 @@ func _apply_player_palette() -> void:
 	if _arm_renderer != null:
 		_arm_renderer.col_arm = limb_color
 		_arm_renderer.queue_redraw()
+	if _face != null:
+		_face.skin_color = limb_color
+	if _headband != null:
+		_headband.set_team_color(limb_color)
 	if _shield != null:
 		_shield.self_modulate = limb_color
 	if _halo != null:
@@ -2716,6 +2721,8 @@ func _update_body_sprite_direction() -> void:
 		facing_dir = 1.0
 	_refresh_body_color()
 	_body_sprite.flip_h = facing_dir < 0.0
+	if _headband != null:
+		_headband.facing = facing_dir
 
 
 func _refresh_body_color() -> void:
@@ -2753,6 +2760,10 @@ func _setup_visual_extras() -> void:
 	_face.name = "Face"
 	_face.body_sprite = _body_sprite
 	_face.z_index = 3
+	_headband = FighterHeadband.new()
+	_headband.name = "Headband"
+	_headband.body_sprite = _body_sprite
+	add_child(_headband)
 	add_child(_face)
 	var shadow: GroundShadow = GroundShadow.new()
 	shadow.name = "GroundShadow"
@@ -2946,7 +2957,7 @@ func _update_feedback_visuals(delta: float) -> void:
 	_hit_feedback_guard_timer = maxf(_hit_feedback_guard_timer - delta, 0.0)
 
 	var horizontal_ratio: float = clampf(absf(velocity.x) / maxf(speed, 1.0), 0.0, 1.0)
-	var target_scale: Vector2 = Vector2(1.0 + horizontal_ratio * 0.035, 1.0 - horizontal_ratio * 0.02)
+	var target_scale: Vector2 = Vector2(1.0 + horizontal_ratio * 0.05, 1.0 - horizontal_ratio * 0.035)
 	if is_sliding():
 		# Flattened low over the ground (the body sits PLAYER_SLIDE_HOVER up, so it must not sink in).
 		target_scale = Vector2(1.22, 0.68)
@@ -2956,7 +2967,7 @@ func _update_feedback_visuals(delta: float) -> void:
 		target_scale = Vector2(1.0 + idle_pulse, 1.0 - idle_pulse)
 	elif not _last_feedback_grounded:
 		var vertical_ratio: float = clampf(absf(velocity.y) / maxf(max_fall_speed, 1.0), 0.0, 1.0)
-		target_scale = Vector2(1.0 - vertical_ratio * 0.045, 1.0 + vertical_ratio * 0.075)
+		target_scale = Vector2(1.0 - vertical_ratio * 0.11, 1.0 + vertical_ratio * 0.16)
 	else:
 		_idle_visual_time = 0.0
 
@@ -2971,6 +2982,16 @@ func _update_feedback_visuals(delta: float) -> void:
 		_body_base_scale.x * combined_scale.x,
 		_body_base_scale.y * combined_scale.y
 	)
+
+	# Leaning into the run and bobbing with the steps is only drawn; the hitbox stays as it is.
+	var lean: float = clampf(velocity.x / maxf(speed, 1.0), -1.4, 1.4) * GameSettings.PLAYER_BODY_LEAN
+	if is_sliding():
+		lean = 0.0
+	_body_sprite.rotation = lerp_angle(_body_sprite.rotation, lean, 1.0 - exp(-12.0 * delta))
+	var bob: float = -absf(sin(bounce_t)) * 2.2 * horizontal_ratio if _last_feedback_grounded else 0.0
+	_body_sprite.position.y = lerpf(_body_sprite.position.y, bob, 1.0 - exp(-24.0 * delta))
+	if _armor_visual_root != null:
+		_armor_visual_root.follow_body(_body_sprite)
 
 	_refresh_body_color()
 	if _body_material != null:

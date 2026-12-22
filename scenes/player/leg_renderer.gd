@@ -5,7 +5,6 @@ class_name LegRenderer
 
 @export var upper_len: float = GameSettings.LEG_UPPER_LENGTH
 @export var lower_len: float = GameSettings.LEG_LOWER_LENGTH
-@export var line_w: float = GameSettings.LEG_LINE_WIDTH
 @export var col_leg: Color = GameSettings.DEFAULT_LIMB_COLOR
 @export var bezier_pts: int = GameSettings.LEG_BEZIER_POINTS
 @export var knee_smooth: float = GameSettings.LEG_KNEE_SMOOTH
@@ -15,7 +14,15 @@ class_name LegRenderer
 @export var wall_min_y_velocity: float = GameSettings.LEG_WALL_MIN_Y_VELOCITY
 @export var player_path: NodePath = NodePath("..")
 
-const FOOT_RADIUS: float = 2.3
+## The legs end at the sole; the boot's ankle sits this much above it.
+const BOOT_OFFSET: Vector2 = Vector2(0.0, -3.0)
+const PITCH_LIMIT: float = 0.75
+
+## Equipped armor boots take the place of the plain ones.
+var show_boots: bool = true:
+	set(value):
+		show_boots = value
+		queue_redraw()
 
 var _p: Player
 var _knee_dir_smoothed: float = 1.0
@@ -23,6 +30,8 @@ var _last_knee_source_dir: float = 0.0
 var _rendered_foot_l: Vector2 = Vector2.ZERO
 var _rendered_foot_r: Vector2 = Vector2.ZERO
 var _drawn_pose: PackedVector2Array = PackedVector2Array()
+var _facing: float = 1.0
+var _pitch: Vector2 = Vector2.ZERO
 
 
 func _ready() -> void:
@@ -32,29 +41,54 @@ func _ready() -> void:
 	material = mat
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if _p == null:
 		return
 	# The legs are retained draw commands: only rebuild them when the pose actually moved.
 	var points: Dictionary = get_rendered_leg_points()
-	var pose: PackedVector2Array = PackedVector2Array([points["hip_l"], points["foot_l"], points["hip_r"], points["foot_r"], Vector2(_knee_dir_smoothed, 0.0)])
+	if signf(_p.last_dir) != 0.0:
+		_facing = signf(_p.last_dir)
+	_update_pitch(points["foot_l"], points["foot_r"], delta)
+	var pose: PackedVector2Array = PackedVector2Array([
+		points["hip_l"], points["foot_l"], points["hip_r"], points["foot_r"],
+		Vector2(_knee_dir_smoothed, _facing), Vector2(_pitch.x, 0.0), Vector2(_pitch.y, 0.0),
+	])
 	if pose != _drawn_pose:
 		_drawn_pose = pose
 		queue_redraw()
 
 
 func _draw() -> void:
-	if _p == null or _drawn_pose.size() < 5:
+	if _p == null or _drawn_pose.size() < 7:
 		return
-	var leg_l: PackedVector2Array = _leg_points(_drawn_pose[0], _drawn_pose[1], _drawn_pose[4].x)
-	var leg_r: PackedVector2Array = _leg_points(_drawn_pose[2], _drawn_pose[3], _drawn_pose[4].x)
-	var outline: Color = col_leg.darkened(0.62)
-	for leg in [leg_l, leg_r]:
-		draw_polyline(leg, outline, line_w + 2.2, true)
-		draw_circle(leg[leg.size() - 1], FOOT_RADIUS + 1.1, outline, true, -1.0, true)
-	for leg in [leg_l, leg_r]:
-		draw_polyline(leg, col_leg, line_w, true)
-		draw_circle(leg[leg.size() - 1], FOOT_RADIUS, col_leg.lightened(0.08), true, -1.0, true)
+	var line: Color = FighterArt.outline_color(col_leg)
+	var fill: Color = FighterArt.limb_color(col_leg)
+	var legs: Array[PackedVector2Array] = [
+		_leg_points(_drawn_pose[0], _drawn_pose[1], _drawn_pose[4].x),
+		_leg_points(_drawn_pose[2], _drawn_pose[3], _drawn_pose[4].x),
+	]
+	for index in range(2):
+		# The far leg sits a little in the shade.
+		var far: bool = (index == 0) == (_facing > 0.0)
+		var leg: PackedVector2Array = legs[index]
+		FighterArt.draw_limb(self, leg, FighterArt.LEG_WIDTH, line, FighterArt.OUTLINE)
+		FighterArt.draw_limb(self, leg, FighterArt.LEG_WIDTH, fill.darkened(0.22) if far else fill)
+		if show_boots:
+			FighterArt.draw_boot(self, leg[leg.size() - 1] + BOOT_OFFSET, _facing, _drawn_pose[5 + index].x, col_leg)
+
+
+## Toes point down on a lifted foot and in the air, and up while braking into a slide.
+func _update_pitch(foot_l: Vector2, foot_r: Vector2, delta: float) -> void:
+	var target: Vector2 = Vector2.ZERO
+	if _p.is_sliding():
+		target = Vector2(-0.45, -0.45)
+	elif _p.is_grounded():
+		var ground: float = maxf(foot_l.y, foot_r.y)
+		target = Vector2(ground - foot_l.y, ground - foot_r.y) * 0.13
+	else:
+		var fall: float = clampf(_p.velocity.y / 500.0, -1.0, 1.0)
+		target = Vector2(0.45 - fall * 0.35, 0.65 - fall * 0.35)
+	_pitch = _pitch.lerp(target.clampf(-PITCH_LIMIT, PITCH_LIMIT), 1.0 - exp(-20.0 * delta))
 
 
 func get_rendered_foot_positions() -> Array[Vector2]:

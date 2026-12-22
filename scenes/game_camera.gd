@@ -12,6 +12,9 @@ const VERTICAL_SLACK_TOP: float = GameSettings.CAMERA_BOARD_MARGIN_Y
 ## camera only moves once the focus leaves this box, and then just enough to keep it at the edge.
 const DEAD_ZONE: Vector2 = Vector2(56.0, 28.0)
 
+## Zooming in runs at this share of zoom_speed.
+const ZOOM_IN_PACE: float = 0.45
+
 @export var follow_speed: float = 5.5
 @export var zoom_speed: float = 4.0
 
@@ -51,7 +54,9 @@ func _process(delta: float) -> void:
 	var real_delta: float = delta / maxf(Engine.time_scale, 0.0001) if Engine.time_scale < 1.0 else delta
 	real_delta = minf(real_delta, 0.1)
 	_look_ahead = _look_ahead.lerp(look_ahead_target, 1.0 - exp(-LOOK_AHEAD_SPEED * real_delta))
-	_base_zoom = lerpf(_base_zoom, target_zoom, 1.0 - exp(-zoom_speed * real_delta))
+	# Out quickly so nobody leaves the frame, in at an easy pace.
+	var pace: float = zoom_speed if target_zoom < _base_zoom else zoom_speed * ZOOM_IN_PACE
+	_base_zoom = lerpf(_base_zoom, target_zoom, 1.0 - exp(-pace * real_delta))
 	var desired: Vector2 = _clamp_to_bounds(_dead_zone_anchor() + _look_ahead, _base_zoom)
 	_base_position = _base_position.lerp(desired, 1.0 - exp(-follow_speed * real_delta))
 	_apply()

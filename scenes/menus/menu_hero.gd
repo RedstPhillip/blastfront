@@ -5,6 +5,8 @@ extends Node2D
 
 const BODY_PATH: String = "res://assets/player/body/%s.png"
 const BODY_SCALE: float = 0.25
+## Size of one match pixel in this figure (the body is four times as large as in a match).
+const UNIT: float = 4.0
 
 @export var color_id: StringName = &"blue"
 @export var facing: float = 1.0
@@ -12,6 +14,7 @@ const BODY_SCALE: float = 0.25
 
 var _body: Sprite2D = null
 var _face: PlayerFace = null
+var _headband: FighterHeadband = null
 var _gun: Node2D = null
 var _time: float = 0.0
 var _land: float = 0.0
@@ -40,6 +43,14 @@ func _ready() -> void:
 	add_child(_body)
 	_face = PlayerFace.new()
 	_face.body_sprite = _body
+	_face.skin_color = _limb_color
+	_headband = FighterHeadband.new()
+	_headband.body_sprite = _body
+	_headband.rest_scale = BODY_SCALE
+	_headband.unit = UNIT
+	_headband.facing = facing
+	_headband.team_color = _limb_color
+	add_child(_headband)
 	add_child(_face)
 	_time = phase
 
@@ -87,7 +98,6 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	var body_y: float = _body.position.y
-	var outline: Color = _limb_color.darkened(0.62)
 	var hip_l: Vector2 = Vector2(-26.0, 52.0 + body_y)
 	var hip_r: Vector2 = Vector2(26.0, 52.0 + body_y)
 	var foot_l: Vector2 = Vector2(-44.0, 116.0)
@@ -99,25 +109,21 @@ func _draw() -> void:
 	var guard_hand: Vector2 = Vector2(-facing * 92.0, 34.0 + body_y)
 	var guard_elbow: Vector2 = (guard_shoulder + guard_hand) * 0.5 + Vector2(0.0, 24.0)
 	var limbs: Array[PackedVector2Array] = [
-		_bezier(hip_l, (hip_l + foot_l) * 0.5 + Vector2(-facing * 12.0, 0.0), foot_l),
-		_bezier(hip_r, (hip_r + foot_r) * 0.5 + Vector2(-facing * 12.0, 0.0), foot_r),
-		_bezier(shoulder, elbow, hand),
-		_bezier(guard_shoulder, guard_elbow, guard_hand),
+		FighterArt.curve(hip_l, (hip_l + foot_l) * 0.5 + Vector2(-facing * 12.0, 0.0), foot_l),
+		FighterArt.curve(hip_r, (hip_r + foot_r) * 0.5 + Vector2(-facing * 12.0, 0.0), foot_r),
+		FighterArt.curve(shoulder, elbow, hand),
+		FighterArt.curve(guard_shoulder, guard_elbow, guard_hand),
 	]
-	# All outlines first, then all fills, so the limbs read as one shape where they overlap.
-	for points in limbs:
-		draw_polyline(points, outline, 15.0, true)
-		draw_circle(points[points.size() - 1], 13.0, outline, true, -1.0, true)
-	var hand_color: Color = _limb_color.lightened(0.08)
-	for points in limbs:
-		draw_polyline(points, _limb_color, 9.0, true)
-		draw_circle(points[points.size() - 1], 9.0, hand_color, true, -1.0, true)
-
-
-func _bezier(a: Vector2, b: Vector2, c: Vector2) -> PackedVector2Array:
-	var points: PackedVector2Array = PackedVector2Array()
-	for index in range(13):
-		var t: float = float(index) / 12.0
-		var mt: float = 1.0 - t
-		points.append(mt * mt * a + 2.0 * mt * t * b + t * t * c)
-	return points
+	var line: Color = FighterArt.outline_color(_limb_color)
+	var fill: Color = FighterArt.limb_color(_limb_color)
+	for index in range(limbs.size()):
+		var widths: Vector2 = (FighterArt.LEG_WIDTH if index < 2 else FighterArt.ARM_WIDTH) * UNIT
+		var points: PackedVector2Array = limbs[index]
+		var near: bool = index == 2 or index == (1 if facing > 0.0 else 0)
+		FighterArt.draw_limb(self, points, widths, line, FighterArt.OUTLINE * UNIT)
+		FighterArt.draw_limb(self, points, widths, fill if near else fill.darkened(0.22))
+		var end: Vector2 = points[points.size() - 1]
+		if index < 2:
+			FighterArt.draw_boot(self, end, facing, 0.0, _limb_color, UNIT)
+		else:
+			FighterArt.draw_glove(self, end, points[points.size() - 3], _limb_color, UNIT)

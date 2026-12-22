@@ -5,7 +5,6 @@ class_name HandsRenderer
 
 @export var upper_len: float = GameSettings.ARM_UPPER_LENGTH
 @export var lower_len: float = GameSettings.ARM_LOWER_LENGTH
-@export var line_w: float = GameSettings.ARM_LINE_WIDTH
 @export var col_arm: Color = GameSettings.DEFAULT_LIMB_COLOR
 @export var shoulder_y: float = GameSettings.ARM_SHOULDER_Y
 @export var shoulder_spread: float = GameSettings.ARM_SHOULDER_SPREAD
@@ -21,8 +20,6 @@ class_name HandsRenderer
 @export var gun_path: NodePath = NodePath("../Gun")
 @export var shield_path: NodePath = NodePath("Shield")
 @export var shield_visual_root_path: NodePath = NodePath("Shield/ShieldVisualRoot")
-
-const HAND_RADIUS: float = 2.2
 
 var _p: Player
 var _gun: Node2D
@@ -101,13 +98,12 @@ func _draw() -> void:
 
 	var gun_arm: PackedVector2Array = _arm_points(_gun_shoulder, _gun_elbow, _gun_hand)
 	var guard_arm: PackedVector2Array = _arm_points(_guard_shoulder, _guard_elbow, _guard_hand)
-	var outline: Color = col_arm.darkened(0.62)
-	for arm in [gun_arm, guard_arm]:
-		draw_polyline(arm, outline, line_w + 2.2, true)
-		draw_circle(arm[arm.size() - 1], HAND_RADIUS + 1.1, outline, true, -1.0, true)
-	for arm in [gun_arm, guard_arm]:
-		draw_polyline(arm, col_arm, line_w, true)
-		draw_circle(arm[arm.size() - 1], HAND_RADIUS, col_arm.lightened(0.08), true, -1.0, true)
+	var line: Color = FighterArt.outline_color(col_arm)
+	var fill: Color = FighterArt.limb_color(col_arm)
+	for arm in [guard_arm, gun_arm]:
+		FighterArt.draw_limb(self, arm, FighterArt.ARM_WIDTH, line, FighterArt.OUTLINE)
+		FighterArt.draw_limb(self, arm, FighterArt.ARM_WIDTH, fill if arm == gun_arm else fill.darkened(0.22))
+		FighterArt.draw_glove(self, arm[arm.size() - 1], arm[arm.size() - 3], col_arm)
 
 
 func _update_pose(delta: float) -> void:

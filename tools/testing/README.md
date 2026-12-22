@@ -47,6 +47,7 @@ bash tools/testing/regress.sh         # should print OK for every scenario
 |---|---|
 | `regress.sh [scenario...]` | Syncs the mirror, compiles every script once (`parse_all.gd`, catches errors in files no scenario loads), runs the 13 regression scenarios headless, prints `OK` / `FAIL` + distinct errors. Run before every commit. |
 | `run_headless.sh <scenario>` | One scenario headless, full (filtered) output. Good for scenarios that `print` measurements. |
+| `run_reel.sh <name> [KEY=VALUE ...]` | A hidden bot duel as video with game sound (`$WORK_DIR/reels/<name>/reel.mp4`, `audio.wav`); the only way to judge motion and the mix. Keys at the top of `reel.gd` (`REEL_SECONDS`, `REEL_FROM`, `REEL_STEP`, `REEL_P1`, `REEL_P2`, `BF_WORLD`). |
 | `run_capture.sh <scenario> [out_dir]` | One scenario with real rendering, invisible; PNG per `shot` action (default `$WORK_DIR/captures/<scenario>`). `BF_FULLHD=1` for 1920x1080, `BF_SIZE=1280x800` for the logical size on 16:10 / Steam Deck (the project uses the `keep_width` stretch aspect, so taller screens get more height and ultrawide gets side bars). `PROJ_OVERRIDE=$WORK_DIR/mirror_base` renders the old version for before/after comparisons. |
 | `import.sh` | Sync + headless import. |
 | `run_probe.sh <probe.gd> <headless\|sim\|render> [args]` | Runs one of the probe scripts (see below) in the mirror. `sim` is headless with `--fixed-fps 60`: gameplay probes need it, or they run in real time. |
@@ -215,7 +216,8 @@ How to read it honestly:
   run-off cases; nobody may hang on an edge), `stuck_probe.gd` (player-on-player cases on a flat test floor;
   `floor_group=ice_surface` runs them on ice; compare failure counts with `world=verdant`), `swim_probe.gd`
   (Tidewater: the bot dropped into the water every 40 px at high and spring tide must get out; `only=<x>`
-  traces one drop).
+  traces one drop), `pace_probe.gd` (two bots play `PACE_ROUNDS` rounds in `BF_WORLD`: seconds to first
+  shot, first hit and knockout per round, with medians).
 - Load time: `run_probe.sh bootprobe.gd headless` (engine+autoloads vs. scene loads),
   `run_probe.sh depprobe.gd headless target=res://scenes/game.tscn` (every dependency, slowest first),
   `run_probe.sh scriptprobe.gd headless order=res://a.gd,res://b.gd` (compile cost in a given order).

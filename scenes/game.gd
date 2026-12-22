@@ -25,6 +25,7 @@ var _dummy_players: Array[Player] = []
 var _training_dummy_respawning: Dictionary = {}
 var _round_number: int = 0
 var _round_intro_running: bool = false
+var _duel_zoom: float = 0.0
 var _kill_focus_timer: float = 0.0
 var _kill_focus_position: Vector2 = Vector2.ZERO
 var _match_stats: Dictionary = {}
@@ -654,8 +655,26 @@ func respawn_players() -> void:
 		_spawn_respawn_feedback(_player_2)
 
 
+## A duel round starts within a shot of the rival, on another level of the map every round. Both peers of an
+## online match count the same rounds, so they agree on the spot without sending it.
+func _duel_start(slot: int) -> Vector2:
+	var marker: StringName = GameSettings.PLAYER_ONE_SPAWN_MARKER if slot == GameSettings.PLAYER_ONE_SLOT else GameSettings.PLAYER_TWO_SPAWN_MARKER
+	var fallback: Vector2 = GameSettings.PLAYER_ONE_SPAWN if slot == GameSettings.PLAYER_ONE_SLOT else GameSettings.PLAYER_TWO_SPAWN
+	var profile: MapProfile = MapProfile.current(get_tree())
+	var bounds_node: Node = get_tree().get_first_node_in_group(GameSettings.MAP_BOUNDS_GROUP)
+	if profile == null or profile.duel_starts.is_empty() or bounds_node == null:
+		return _get_spawn_position(marker, fallback)
+	var played: int = get_score_for_slot(GameSettings.PLAYER_ONE_SLOT) + get_score_for_slot(GameSettings.PLAYER_TWO_SLOT)
+	if NetworkSession.uses_set_flow():
+		played = int(OnlineMatch.match_points.get(GameSettings.PLAYER_ONE_SLOT, 0)) + int(OnlineMatch.match_points.get(GameSettings.PLAYER_TWO_SLOT, 0)) + OnlineMatch.small_round_number - 1
+	var spot: Vector2 = profile.duel_starts[posmod(played, profile.duel_starts.size())]
+	if slot == GameSettings.PLAYER_TWO_SLOT:
+		spot.x = (bounds_node.bounds as Rect2).get_center().x * 2.0 - spot.x
+	return spot
+
+
 func _set_spawn_positions() -> void:
-	_player_1.global_position = _get_spawn_position(GameSettings.PLAYER_ONE_SPAWN_MARKER, GameSettings.PLAYER_ONE_SPAWN)
+	_player_1.global_position = _duel_start(GameSettings.PLAYER_ONE_SLOT) if _has_player_two() and not NetworkSession.is_training() else _get_spawn_position(GameSettings.PLAYER_ONE_SPAWN_MARKER, GameSettings.PLAYER_ONE_SPAWN)
 	_player_1.last_dir = GameSettings.PLAYER_ONE_START_FACING
 	if NetworkSession.is_training():
 		for i in range(_dummy_players.size()):
@@ -667,7 +686,7 @@ func _set_spawn_positions() -> void:
 			if dummy.ai_brain != null:
 				dummy.ai_brain.reset_home()
 	elif _has_player_two():
-		_player_2.global_position = _get_spawn_position(GameSettings.PLAYER_TWO_SPAWN_MARKER, GameSettings.PLAYER_TWO_SPAWN)
+		_player_2.global_position = _duel_start(GameSettings.PLAYER_TWO_SLOT)
 		_player_2.last_dir = GameSettings.PLAYER_TWO_START_FACING
 		if _player_2.ai_brain != null:
 			_player_2.ai_brain.reset_home()
@@ -704,10 +723,11 @@ func _apply_camera_bounds() -> void:
 
 func _get_camera_target_x() -> float:
 	if (NetworkSession.is_steam_match_active() or NetworkSession.is_bot_duel()) and _local_player != null:
-		return lerpf(_get_map_center_x(), _local_player.global_position.x, GameSettings.CAMERA_PLAYER_FOCUS)
+		var wide: float = lerpf(_get_map_center_x(), _local_player.global_position.x, GameSettings.CAMERA_PLAYER_FOCUS)
+		return lerpf(wide, _duel_center().x, _duel_closeness())
 
 	if NetworkSession.is_training():
-		return _local_player.global_position.x
+		return lerpf(_local_player.global_position.x, _duel_center().x, _duel_closeness())
 
 	if not _has_player_two():
 		return _player_1.global_position.x
@@ -718,8 +738,58 @@ func _get_camera_target_x() -> float:
 func _get_camera_target_y() -> float:
 	var anchor: Player = _local_player if _local_player != null and is_instance_valid(_local_player) else _player_1
 	if anchor == null or anchor.is_eliminated():
-		return GameSettings.CAMERA_Y
-	return GameSettings.CAMERA_Y + (anchor.global_position.y - GameSettings.CAMERA_Y) * GameSettings.CAMERA_VERTICAL_FOLLOW
+		return lerpf(GameSettings.CAMERA_Y, _duel_center().y, _duel_closeness())
+	var wide: float = GameSettings.CAMERA_Y + (anchor.global_position.y - GameSettings.CAMERA_Y) * GameSettings.CAMERA_VERTICAL_FOLLOW
+	return lerpf(wide, _duel_center().y, _duel_closeness())
+
+
+## How closely both fighters fit one frame decides how close the camera comes: the zoom that shows the pair
+## with room to aim around them, never wider than the whole board and never tighter than CAMERA_CLOSE_ZOOM.
+## It holds still for small changes, so the world does not breathe under the crosshair.
+func _update_duel_zoom() -> void:
+	var board: float = _board_fit_zoom()
+	if _duel_zoom <= 0.0:
+		_duel_zoom = board
+	var rival: Player = _get_camera_rival()
+	var wanted: float = board
+	if rival != null:
+		var gap: Vector2 = (rival.global_position - _local_player.global_position).abs()
+		var view: Vector2 = get_viewport_rect().size
+		var padding: Vector2 = GameSettings.CAMERA_DUEL_PADDING
+		wanted = clampf(minf(view.x / (gap.x + padding.x), view.y / (gap.y + padding.y)), board, GameSettings.CAMERA_CLOSE_ZOOM)
+	elif _kill_focus_timer > 0.0 or _round_intro_running:
+		return
+	# Out at once when the pair no longer fits, in only once the gain is worth the move.
+	if wanted < _duel_zoom or wanted > _duel_zoom * GameSettings.CAMERA_ZOOM_IN_STEP or is_equal_approx(wanted, board):
+		_duel_zoom = wanted
+
+
+## 0 while the pair is too far apart for one frame (the view follows the own fighter), 1 once it is framed.
+func _duel_closeness() -> float:
+	return smoothstep(0.0, 0.22, _duel_zoom - _board_fit_zoom()) if _get_camera_rival() != null else 0.0
+
+
+## Between the fighters, leaning towards the player's own.
+func _duel_center() -> Vector2:
+	var rival: Player = _get_camera_rival()
+	if rival == null:
+		return _local_player.global_position if _local_player != null else Vector2(_get_map_center_x(), GameSettings.CAMERA_Y)
+	return _local_player.global_position.lerp(rival.global_position, 0.44) + Vector2(0.0, GameSettings.CAMERA_DUEL_LIFT)
+
+
+func _get_camera_rival() -> Player:
+	if _local_player == null or not is_instance_valid(_local_player) or _local_player.is_eliminated():
+		return null
+	if NetworkSession.is_training():
+		var nearest: Player = null
+		for dummy in _dummy_players:
+			if dummy == null or not is_instance_valid(dummy) or dummy.is_eliminated():
+				continue
+			if nearest == null or dummy.global_position.distance_squared_to(_local_player.global_position) < nearest.global_position.distance_squared_to(_local_player.global_position):
+				nearest = dummy
+		return nearest
+	var rival: Player = _player_2 if _local_player == _player_1 else _player_1
+	return rival if rival != null and is_instance_valid(rival) and rival.visible and not rival.is_eliminated() else null
 
 
 func _get_camera_look_ahead() -> Vector2:
@@ -738,7 +808,8 @@ func _get_camera_look_ahead() -> Vector2:
 
 func _get_camera_target_zoom() -> float:
 	if NetworkSession.is_steam_match_active() or NetworkSession.is_training() or NetworkSession.is_bot_duel():
-		return _board_fit_zoom()
+		_update_duel_zoom()
+		return _duel_zoom
 
 	if not _has_player_two():
 		return GameSettings.CAMERA_MAX_ZOOM

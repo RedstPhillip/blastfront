@@ -18,6 +18,7 @@ var facing: float = 1.0
 
 var _body: Sprite2D = null
 var _face: PlayerFace = null
+var _headband: FighterHeadband = null
 var _gun_holder: Node2D = null
 ## Animated weapon effects live on their own canvas so the (expensive) weapon art itself only redraws when
 ## the build changes or the equip flash runs; the holder's transform carries the idle sway for free.
@@ -65,6 +66,14 @@ func _ready() -> void:
 	add_child(_body)
 	_face = PlayerFace.new()
 	_face.body_sprite = _body
+	_face.skin_color = _limb_color
+	_headband = FighterHeadband.new()
+	_headband.body_sprite = _body
+	_headband.rest_scale = BODY_SCALE
+	_headband.unit = ARMOR_SCALE
+	_headband.facing = facing
+	_headband.team_color = _limb_color
+	add_child(_headband)
 	add_child(_face)
 	_vest_anchor = Node2D.new()
 	_vest_anchor.scale = Vector2.ONE * ARMOR_SCALE
@@ -252,19 +261,16 @@ func _draw_front_arm() -> void:
 
 
 func _draw_limbs(canvas: Node2D, limbs: Array) -> void:
-	var outline: Color = _limb_color.darkened(0.62)
-	for limb in limbs:
-		canvas.draw_polyline(_bezier(limb[0], limb[1], limb[2]), outline, 15.0, true)
-		canvas.draw_circle(limb[2], 13.0, outline, true, -1.0, true)
-	for limb in limbs:
-		canvas.draw_polyline(_bezier(limb[0], limb[1], limb[2]), _limb_color, 9.0, true)
-		canvas.draw_circle(limb[2], 9.0, _limb_color.lightened(0.08), true, -1.0, true)
-
-
-func _bezier(a: Vector2, b: Vector2, c: Vector2) -> PackedVector2Array:
-	var points: PackedVector2Array = PackedVector2Array()
-	for index in range(13):
-		var t: float = float(index) / 12.0
-		var mt: float = 1.0 - t
-		points.append(mt * mt * a + 2.0 * mt * t * b + t * t * c)
-	return points
+	var line: Color = FighterArt.outline_color(_limb_color)
+	var fill: Color = FighterArt.limb_color(_limb_color)
+	for index in range(limbs.size()):
+		var leg: bool = limbs.size() > 1 and index < 2
+		var widths: Vector2 = (FighterArt.LEG_WIDTH if leg else FighterArt.ARM_WIDTH) * ARMOR_SCALE
+		var points: PackedVector2Array = FighterArt.curve(limbs[index][0], limbs[index][1], limbs[index][2])
+		var near: bool = limbs.size() == 1 or index == (1 if facing > 0.0 else 0)
+		FighterArt.draw_limb(canvas, points, widths, line, FighterArt.OUTLINE * ARMOR_SCALE)
+		FighterArt.draw_limb(canvas, points, widths, fill if near else fill.darkened(0.22))
+		if not leg:
+			FighterArt.draw_glove(canvas, limbs[index][2], points[points.size() - 3], _limb_color, ARMOR_SCALE)
+		elif _boot_anchors[index].get_child_count() == 0:
+			FighterArt.draw_boot(canvas, limbs[index][2], facing, 0.0, _limb_color, ARMOR_SCALE)

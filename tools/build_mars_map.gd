@@ -87,6 +87,7 @@ func _build_profile() -> void:
 	profile.footstep = &"step_dust"
 	profile.dust_color = Color(0.88, 0.54, 0.34, 0.5)
 	profile.debris_color = Color(0.4, 0.19, 0.12)
+	profile.duel_starts = PackedVector2Array([Vector2(580.0, 414.0), Vector2(770.0, 345.0), Vector2(710.0, 528.0)])
 	_add(_root, profile, "MapProfile")
 	var bounds: Node = Node.new()
 	bounds.set_script(load("res://scenes/maps/map_bounds.gd"))

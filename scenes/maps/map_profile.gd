@@ -21,6 +21,9 @@ const GROUP: StringName = &"map_profile"
 ## The energy barrier around the arena, tinted to sit in this world's light (hits flash towards
 ## GameSettings.MAP_BORDER_HIT_COLOR).
 @export var border_color: Color = GameSettings.MAP_BORDER_COLOR
+## Where the fighter on the left starts a duel round, one spot per round in turn; the rival gets the mirror
+## image. Each spot stands on dry ground a jump and a shot away from its mirror, on a different level of the map.
+@export var duel_starts: PackedVector2Array = PackedVector2Array()
 
 
 func _enter_tree() -> void:

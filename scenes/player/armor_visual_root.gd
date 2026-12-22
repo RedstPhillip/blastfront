@@ -32,6 +32,12 @@ func _process(_delta: float) -> void:
 	_update_boot_positions()
 
 
+## The vest moves with the drawn body (its lean and step bob).
+func follow_body(body: Node2D) -> void:
+	_vest_anchor.position = body.position
+	_vest_anchor.rotation = body.rotation
+
+
 func apply_loadout(loadout: ArmorLoadout) -> void:
 	if loadout == null:
 		clear_all()
@@ -67,6 +73,8 @@ func set_team_color(color: Color) -> void:
 
 func clear_all() -> void:
 	_equipped_boots = null
+	if _leg_renderer != null:
+		_leg_renderer.show_boots = true
 	_clear_anchor(_boots_anchor)
 	_clear_anchor(_vest_anchor)
 	_clear_anchor(_shield_anchor)
@@ -94,6 +102,8 @@ func _apply_item_to_anchor(anchor: Node2D, item: ArmorItemData) -> void:
 
 func _apply_boots(item: ArmorItemData) -> void:
 	_equipped_boots = item
+	if _leg_renderer != null:
+		_leg_renderer.show_boots = item == null
 	_clear_anchor(_boots_anchor)
 	if item == null:
 		return
