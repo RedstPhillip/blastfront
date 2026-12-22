@@ -207,7 +207,7 @@ func _thud(speed: float) -> void:
 		return
 	var weight: float = clampf(speed / 480.0, 0.4, 1.5)
 	GameJuice.spawn_burst(&"land", _ground, _ground_normal, Color.WHITE, weight)
-	AudioDirector.play_at(&"land_heavy" if _thuds == 1 else &"land", _ground, 2.0 - 3.0 * _thuds)
+	AudioDirector.play_at(&"body_fall", _ground, 4.0 - 4.0 * _thuds, 0.94 + 0.06 * _thuds)
 	GameJuice.add_trauma(0.12 * weight)
 	if _leaves_paint and _thuds <= 2:
 		ImpactDecals.splatter_around(_ground, _team, 2, 40.0)

@@ -2167,6 +2167,7 @@ func _flush_hit_feedback() -> void:
 	if damage >= HITSTOP_MIN_DAMAGE:
 		GameJuice.hitstop(0.075 if heavy else 0.05, 0.04)
 	if _is_local_view_player():
+		AudioDirector.play(&"hurt")
 		GameJuice.flash(Color(0.9, 0.05, 0.08, 1.0), 0.16 * damage_ratio, 0.22)
 		GameJuice.aberration(0.6 * damage_ratio, 0.22)
 

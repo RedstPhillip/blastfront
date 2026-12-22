@@ -108,7 +108,10 @@ func _ready() -> void:
 			_set_player_controls_enabled(false)
 	elif NetworkSession.is_bot_duel():
 		_start_round_intro.call_deferred(GameSettings.MATCH_INTRO_SECONDS)
-	AudioDirector.play_music(&"battle")
+	var fight_music: FightMusic = FightMusic.new()
+	fight_music.name = "FightMusic"
+	add_child(fight_music)
+	fight_music.setup(self, WorldCatalog.active_world_id())
 	var profile: MapProfile = MapProfile.current(get_tree())
 	AudioDirector.play_ambience(profile.ambience if profile != null else &"ambience_wind")
 

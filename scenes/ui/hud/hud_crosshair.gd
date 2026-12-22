@@ -85,7 +85,7 @@ func _detect_hits() -> void:
 			var damage: int = int(_enemy_health[id]) - health
 			_hit_marker = 1.0
 			_hit_heavy = health <= 0 or damage >= 40
-			AudioDirector.play(&"ui_slider", -2.0, 1.6 if not _hit_heavy else 1.1)
+			AudioDirector.play(&"hit_confirm_heavy" if _hit_heavy else &"hit_confirm")
 		_enemy_health[id] = health
 
 

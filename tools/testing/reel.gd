@@ -6,7 +6,8 @@ extends "res://tools/testing/capture.gd"
 ## Options (environment): BF_WORLD, REEL_SECONDS (length), REEL_FROM (first second kept), REEL_P1 / REEL_P2
 ## (parts, e.g. "shotgun_mk1:2,fire_rounds_mk1:1"), REEL_SKILL (0..2), REEL_SCENE (duel | menu),
 ## REEL_STEP (keep every n-th frame, 1 = 60 fps), REEL_CLOSE (zoom: the camera sticks to the fighter in slot 1),
-## REEL_HP (both fighters start the recording with this much health, so a knockout comes early).
+## REEL_HP (both fighters start the recording with this much health, so a knockout comes early),
+## REEL_SOUND_ONLY=1 (draws nothing and keeps only the sound: many times faster, and the GPU stays free).
 
 var _reel: FileAccess = null
 var _reel_from: float = 3.0
@@ -19,6 +20,9 @@ func _build_script() -> void:
 	_reel_to = _reel_from + _env("REEL_SECONDS", "20").to_float()
 	_reel_step = maxi(_env("REEL_STEP", "2").to_int(), 1)
 	_viewport.audio_listener_enable_2d = true
+	if OS.has_environment("REEL_SOUND_ONLY"):
+		_viewport.canvas_cull_mask = 0
+		_viewport.set("render_target_update_mode", SubViewport.UPDATE_DISABLED)
 	_reel = FileAccess.open(_out_dir.path_join("frames.mjpeg"), FileAccess.WRITE)
 	_hooks.append(_reel_frame)
 	if _env("REEL_SCENE", "duel") == "duel":
@@ -53,7 +57,9 @@ func _reel_frame() -> void:
 	if game != null and _frame % 30 == 0:
 		var one: Node2D = game.get_player_by_slot(1)
 		var two: Node2D = game.get_player_by_slot(2)
-		print("REEL t=%.1f p1=%s hp=%d p2=%s hp=%d zoom=%.2f" % [_time, one.global_position.round(), one.health_component.health, two.global_position.round(), two.health_component.health, game._camera.zoom.x])
+		print("REEL t=%.1f p1=%s hp=%d p2=%s hp=%d zoom=%.2f heat=%.2f" % [_time, one.global_position.round(), one.health_component.health, two.global_position.round(), two.health_component.health, game._camera.zoom.x, root.get_node("AudioDirector").get_fight_heat()])
+	if OS.has_environment("REEL_SOUND_ONLY"):
+		return
 	_reel.store_buffer(_viewport.get_texture().get_image().save_jpg_to_buffer(0.9))
 
 

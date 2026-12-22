@@ -33,7 +33,7 @@ cp "$TESTING_DIR/overrides/hidden.cfg" "$REEL/override.cfg"
 	echo "exit $?"
 	FROM="${REEL_FROM:-3}"; RATE=$((60 / ${REEL_STEP:-2}))
 	ffmpeg -y -loglevel error -ss "$FROM" -i "$OUT/audio.avi" -vn "$OUT/audio.wav"
-	ffmpeg -y -loglevel error -f mjpeg -r "$RATE" -i "$OUT/frames.mjpeg" -i "$OUT/audio.wav" -c:v libx264 -crf 19 -pix_fmt yuv420p -c:a aac -strict -2 -shortest "$OUT/reel.mp4"
+	[ -s "$OUT/frames.mjpeg" ] && ffmpeg -y -loglevel error -f mjpeg -r "$RATE" -i "$OUT/frames.mjpeg" -i "$OUT/audio.wav" -c:v libx264 -crf 19 -pix_fmt yuv420p -c:a aac -strict -2 -shortest "$OUT/reel.mp4"
 )
 grep -E "SCRIPT ERROR|Parse Error|SHADER ERROR" "$OUT/log.txt" | sort | uniq -c | head
 ls -la "$OUT"

@@ -25,7 +25,8 @@ Files live in `assets/audio/sfx/`, `assets/audio/ui/` and `assets/audio/stingers
 ## Procedurally generated audio
 
 Music and ambience in `assets/audio/music/` were synthesized specifically for Blastfront.
-The same goes for the rain, thunder, tide and weapon sounds rendered by `tools/music/render_sfx.py`.
+The same goes for everything the scripts in `tools/music/` render: the fight themes (`render_themes.py`), shots,
+hits and knockouts (`render_fight.py`), rain, thunder and tide (`render_sfx.py`).
 
 ## Engine and middleware (MIT License)
 

@@ -73,6 +73,7 @@ var _bar: Control = null
 var _bar_flash: Control = null
 var _status: Control = null
 var _time_chip: Control = null
+var _build_strip: HudBuildStrip = null
 var _name_label: Label = null
 var _tag_label: Label = null
 var _hp_label: Label = null
@@ -98,6 +99,7 @@ func bind_player(player: Player, slot: int) -> void:
 	_health_target = _ratio()
 	_health_ratio = _health_target
 	_trail_ratio = _health_target
+	_build_strip.bind(slot)
 	_refresh_labels()
 	_redraw_all()
 
@@ -118,6 +120,10 @@ func _build() -> void:
 	_name_label = _label(UiStyle.FONT_BOLD, 14, UiStyle.TEXT, 4)
 	_tag_label = _label(UiStyle.FONT_BOLD, 10, UiStyle.TEXT_DIM, 3)
 	_hp_label = _label(UiStyle.FONT_DISPLAY, 22, UiStyle.TEXT, 5)
+	_build_strip = HudBuildStrip.new()
+	_build_strip.mirrored = mirrored
+	_build_strip.position = Vector2(0.0, -HudBuildStrip.TILE - 6.0)
+	_shake_root.add_child(_build_strip)
 	_layout_labels()
 
 

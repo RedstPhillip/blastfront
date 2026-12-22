@@ -1449,6 +1449,14 @@ func _build_script() -> void:
 				print("CRATE phase ", m._phase, " pos ", c.global_position if c != null else null))
 			_at(11.5, "quit")
 		"summary_look":
+			# With a build on both sides, as after a few sets.
+			_at(0.4, "call", func():
+				_give_parts(1, "shotgun_mk1:2,fire_rounds_mk1:1")
+				_give_parts(2, "sniper_barrel_mk1:1,laser_scope_mk1:2,freeze_rounds_mk1:3")
+				var armor = root.get_node("ArmorInventory")
+				var pieces: Array = armor.get_reward_definitions()
+				armor.equip_item(pieces[0].duplicate(true))
+				armor.equip_for_player(2, pieces[pieces.size() - 1].duplicate(true)))
 			_at(0.5, "call", func(): _main.change_scene(_main.get_scene("res://scenes/menus/intermission_menu.tscn")))
 			_at(2.0, "call", func(): _main.get_node("SceneRoot").get_child(-1)._set_page(0))
 			_at(3.0, "shot", "summary")
@@ -2141,6 +2149,17 @@ func _build_script() -> void:
 			_at(4.7, "call", func(): _loadout_page()._merge_dialog.confirm())
 			_at(5.6, "shot", "merge_done")
 			_at(5.7, "quit")
+		"hud_build":
+			# The build strips over both player cards, with a part arriving.
+			_at(0.3, "call", func():
+				root.get_node("UserSettings").set_value(&"gameplay_bot_phase_shop", true)
+				_main._on_bot_requested(1))
+			_at(1.5, "call", func():
+				_give_parts(1, "shotgun_mk1:2,fire_rounds_mk1:1")
+				_give_parts(2, "sniper_barrel_mk1:1,laser_scope_mk1:2,freeze_rounds_mk1:3"))
+			_at(3.2, "shot", "hud_build_new")
+			_at(7.5, "shot", "hud_build")
+			_at(7.6, "quit")
 		"loadout_inter":
 			_at(0.3, "call", func():
 				root.get_node("UserSettings").set_value(&"gameplay_bot_phase_shop", true)

@@ -20,27 +20,25 @@ const MUFFLE_CUTOFF_STORM: float = 3200.0
 # event_id: {bus, layers: [{files, volume, pitch: Vector2}], voices, cooldown}
 const EVENTS: Dictionary = {
 	&"shoot": {"bus": &"SFX", "voices": 6, "cooldown": 0.02, "layers": [
-		{"files": ["legacy:gun_shot.mp3"], "volume": -3.0, "pitch": Vector2(0.94, 1.06)},
-		{"files": ["impact_light_0", "impact_light_1", "impact_light_2"], "volume": -15.0, "pitch": Vector2(0.55, 0.7)},
+		{"files": ["shot_carbine", "shot_carbine_1", "shot_carbine_2", "shot_carbine_3"], "volume": -3.0, "pitch": Vector2(0.95, 1.05)},
 	]},
 	&"shot_carbine": {"bus": &"SFX", "voices": 6, "cooldown": 0.02, "layers": [
-		{"files": ["shot_carbine"], "volume": -2.0, "pitch": Vector2(0.95, 1.05)},
-		{"files": ["legacy:gun_shot.mp3"], "volume": -9.0, "pitch": Vector2(0.96, 1.04)},
+		{"files": ["shot_carbine", "shot_carbine_1", "shot_carbine_2", "shot_carbine_3"], "volume": -3.0, "pitch": Vector2(0.95, 1.05)},
 	]},
 	&"shot_shotgun": {"bus": &"SFX", "voices": 4, "cooldown": 0.05, "layers": [
-		{"files": ["shot_shotgun"], "volume": 0.0, "pitch": Vector2(0.95, 1.04)},
+		{"files": ["shot_shotgun", "shot_shotgun_1", "shot_shotgun_2"], "volume": -1.0, "pitch": Vector2(0.96, 1.04)},
 	]},
 	&"shot_sniper": {"bus": &"SFX", "voices": 3, "cooldown": 0.05, "layers": [
-		{"files": ["shot_sniper"], "volume": -1.0, "pitch": Vector2(0.97, 1.03)},
+		{"files": ["shot_sniper", "shot_sniper_1"], "volume": -1.0, "pitch": Vector2(0.97, 1.03)},
 	]},
 	&"shot_heavy": {"bus": &"SFX", "voices": 4, "cooldown": 0.03, "layers": [
-		{"files": ["shot_heavy"], "volume": -1.0, "pitch": Vector2(0.94, 1.04)},
+		{"files": ["shot_heavy", "shot_heavy_1", "shot_heavy_2"], "volume": -2.0, "pitch": Vector2(0.95, 1.04)},
 	]},
 	&"shot_light": {"bus": &"SFX", "voices": 6, "cooldown": 0.02, "layers": [
-		{"files": ["shot_light"], "volume": -3.0, "pitch": Vector2(0.96, 1.08)},
+		{"files": ["shot_light", "shot_light_1", "shot_light_2", "shot_light_3"], "volume": -4.0, "pitch": Vector2(0.96, 1.07)},
 	]},
 	&"shot_launcher": {"bus": &"SFX", "voices": 4, "cooldown": 0.04, "layers": [
-		{"files": ["shot_launcher"], "volume": -2.0, "pitch": Vector2(0.94, 1.05)},
+		{"files": ["shot_launcher", "shot_launcher_1", "shot_launcher_2"], "volume": -2.0, "pitch": Vector2(0.95, 1.05)},
 	]},
 	&"shotgun_pump": {"bus": &"SFX", "voices": 2, "cooldown": 0.1, "layers": [
 		{"files": ["shotgun_pump"], "volume": -5.0, "pitch": Vector2(0.97, 1.03)},
@@ -62,29 +60,33 @@ const EVENTS: Dictionary = {
 		{"files": ["casing_0", "casing_1", "casing_2", "casing_3", "casing_4"], "volume": -21.0, "pitch": Vector2(1.25, 1.6)},
 	]},
 	&"hit": {"bus": &"SFX", "voices": 4, "cooldown": 0.03, "layers": [
-		{"files": ["legacy:hit.wav"], "volume": 0.0, "pitch": Vector2(0.92, 1.08)},
-		{"files": ["hit_punch_0", "hit_punch_1", "hit_punch_2", "hit_punch_3", "hit_punch_4"], "volume": -3.0, "pitch": Vector2(0.9, 1.1)},
+		{"files": ["strike_0", "strike_1", "strike_2", "strike_3", "strike_4"], "volume": 0.0, "pitch": Vector2(0.93, 1.08)},
 	]},
 	&"hit_heavy": {"bus": &"SFX", "voices": 3, "cooldown": 0.04, "layers": [
-		{"files": ["hit_heavy_0", "hit_heavy_1", "hit_heavy_2", "hit_heavy_3", "hit_heavy_4"], "volume": 0.0, "pitch": Vector2(0.85, 1.0)},
-		{"files": ["legacy:hit.wav"], "volume": -2.0, "pitch": Vector2(0.8, 0.9)},
+		{"files": ["strike_heavy_0", "strike_heavy_1", "strike_heavy_2", "strike_heavy_3"], "volume": 1.0, "pitch": Vector2(0.93, 1.05)},
+	]},
+	&"hurt": {"bus": &"SFX", "voices": 2, "cooldown": 0.06, "layers": [
+		{"files": ["hurt_0", "hurt_1", "hurt_2"], "volume": -2.0, "pitch": Vector2(0.95, 1.05)},
+	]},
+	&"hit_confirm": {"bus": &"SFX", "voices": 3, "cooldown": 0.03, "layers": [
+		{"files": ["confirm"], "volume": -8.0, "pitch": Vector2(0.98, 1.04)},
+	]},
+	&"hit_confirm_heavy": {"bus": &"SFX", "voices": 2, "cooldown": 0.03, "layers": [
+		{"files": ["confirm_heavy"], "volume": -6.0, "pitch": Vector2(0.98, 1.02)},
 	]},
 	&"impact": {"bus": &"SFX", "voices": 6, "cooldown": 0.025, "layers": [
-		{"files": ["legacy:impact.wav"], "volume": -7.0, "pitch": Vector2(0.9, 1.15)},
-		{"files": ["impact_soft_0", "impact_soft_1", "impact_soft_2", "impact_soft_3", "impact_soft_4"], "volume": -6.0, "pitch": Vector2(0.9, 1.2)},
-		{"files": ["impact_light_0", "impact_light_1", "impact_light_2", "impact_light_3", "impact_light_4"], "volume": -12.0, "pitch": Vector2(0.9, 1.2)},
+		{"files": ["dirt_0", "dirt_1", "dirt_2", "dirt_3", "dirt_4"], "volume": -9.0, "pitch": Vector2(0.9, 1.15)},
 	]},
 	&"block": {"bus": &"SFX", "voices": 3, "cooldown": 0.05, "layers": [
-		{"files": ["shield_0", "shield_1", "shield_2", "shield_3", "shield_4"], "volume": -5.0, "pitch": Vector2(1.15, 1.35)},
-		{"files": ["legacy:block.wav"], "volume": -3.0, "pitch": Vector2(0.95, 1.08)},
-		{"files": ["metal_heavy_0", "metal_heavy_1", "metal_heavy_2"], "volume": -16.0, "pitch": Vector2(1.3, 1.5)},
+		{"files": ["clang_0", "clang_1", "clang_2", "clang_3"], "volume": -3.0, "pitch": Vector2(0.95, 1.06)},
+		{"files": ["shield_2"], "volume": -15.0, "pitch": Vector2(1.15, 1.35)},
 	]},
 	&"block_raise": {"bus": &"SFX", "voices": 2, "cooldown": 0.08, "layers": [
 		{"files": ["shield_0", "shield_2", "shield_4"], "volume": -15.0, "pitch": Vector2(1.6, 1.8)},
 	]},
 	&"reflect": {"bus": &"SFX", "voices": 2, "cooldown": 0.05, "layers": [
-		{"files": ["metal_heavy_0", "metal_heavy_1", "metal_heavy_2", "metal_heavy_3", "metal_heavy_4"], "volume": -6.0, "pitch": Vector2(1.2, 1.4)},
-		{"files": ["shield_1", "shield_3"], "volume": -8.0, "pitch": Vector2(1.4, 1.6)},
+		{"files": ["clang_0", "clang_1", "clang_2", "clang_3"], "volume": -3.0, "pitch": Vector2(1.25, 1.4)},
+		{"files": ["shield_1", "shield_3"], "volume": -12.0, "pitch": Vector2(1.4, 1.6)},
 	]},
 	&"jump": {"bus": &"SFX", "voices": 3, "cooldown": 0.04, "layers": [
 		{"files": ["legacy:jump.wav"], "volume": -2.0, "pitch": Vector2(0.94, 1.1)},
@@ -146,10 +148,11 @@ const EVENTS: Dictionary = {
 		{"files": ["teleport_0", "teleport_1"], "volume": -13.0, "pitch": Vector2(0.9, 1.05)},
 	]},
 	&"death": {"bus": &"SFX", "voices": 2, "cooldown": 0.1, "layers": [
-		{"files": ["legacy:death.wav"], "volume": 0.0, "pitch": Vector2(0.92, 1.05)},
-		{"files": ["explosion_0", "explosion_1", "explosion_3"], "volume": -5.0, "pitch": Vector2(0.95, 1.1)},
-		{"files": ["boom_low_0", "boom_low_1"], "volume": -2.0, "pitch": Vector2(0.9, 1.05)},
-		{"files": ["hit_heavy_0", "hit_heavy_2"], "volume": -4.0, "pitch": Vector2(0.75, 0.85)},
+		{"files": ["knockout_0", "knockout_1"], "volume": 1.0, "pitch": Vector2(0.97, 1.03)},
+		{"files": ["explosion_0", "explosion_1", "explosion_3"], "volume": -11.0, "pitch": Vector2(0.95, 1.1)},
+	]},
+	&"body_fall": {"bus": &"SFX", "voices": 3, "cooldown": 0.08, "layers": [
+		{"files": ["body_fall_0", "body_fall_1", "body_fall_2"], "volume": -2.0, "pitch": Vector2(0.94, 1.06)},
 	]},
 	&"explosion": {"bus": &"SFX", "voices": 3, "cooldown": 0.05, "layers": [
 		{"files": ["explosion_0", "explosion_1", "explosion_2", "explosion_3", "explosion_4"], "volume": -2.0, "pitch": Vector2(0.9, 1.1)},
@@ -377,20 +380,28 @@ const EVENTS: Dictionary = {
 	&"time_denied": {"bus": &"UI", "voices": 1, "cooldown": 0.25, "layers": [
 		{"files": ["ui:error"], "volume": -10.0, "pitch": Vector2(0.8, 0.85)},
 	]},
-	&"bullet_whiz": {"bus": &"SFX", "voices": 2, "cooldown": 0.08, "layers": [
-		{"files": ["shield_1", "shield_3"], "volume": -18.0, "pitch": Vector2(2.4, 2.9)},
+	&"bullet_whiz": {"bus": &"SFX", "voices": 3, "cooldown": 0.06, "layers": [
+		{"files": ["whiz_0", "whiz_1", "whiz_2", "whiz_3"], "volume": -7.0, "pitch": Vector2(0.9, 1.12)},
 	]},
 }
 
 const MUSIC_TRACKS: Dictionary = {
 	&"menu": "menu_theme.ogg",
-	&"battle": "battle_theme.ogg",
 	&"locker": "locker_theme.ogg",
 	&"ambience_wind": "ambience_wind.ogg",
 	&"ambience_mars": "ambience_mars.ogg",
 	&"ambience_tidewater": "ambience_tidewater.ogg",
 	&"ambience_rimefall": "ambience_rimefall.ogg",
 }
+
+## Fight music: one theme per world in three layers that run in lockstep, so that a layer always enters in time.
+const FIGHT_LAYERS: Array[StringName] = [&"calm", &"drive", &"edge"]
+const FIGHT_THEMES: Array[StringName] = [&"verdant", &"tidewater", &"rimefall", &"mars"]
+const LAYER_SILENT_DB: float = -60.0
+## A layer comes in within a beat and leaves over a few bars.
+const HEAT_RISE: float = 1.7
+const HEAT_FALL: float = 0.16
+const HEAT_CUT: float = 6.0
 
 ## Silences every positional (world) sound while set: the kill cam's replay plays the fight again quietly.
 var world_muted: bool = false
@@ -415,6 +426,10 @@ var _muffle_tween: Tween = null
 var _duck_tween: Tween = null
 var _music_duck_db: float = 0.0
 var _music_base_db: float = -6.0
+var _fight_stream: AudioStreamSynchronized = null
+var _fight_heat: float = 0.0
+var _fight_heat_target: float = 0.0
+var _fight_heat_fall: float = HEAT_FALL
 
 
 func _ready() -> void:
@@ -462,9 +477,49 @@ func play_at(event_id: StringName, world_position: Vector2, volume_offset_db: fl
 		_start_voice(player, stream, layer, volume_offset_db, pitch_multiplier, event_id)
 
 
+func _process(delta: float) -> void:
+	if _fight_stream == null or is_equal_approx(_fight_heat, _fight_heat_target):
+		return
+	var real_delta: float = delta / maxf(Engine.time_scale, 0.0001)
+	var rate: float = HEAT_RISE if _fight_heat_target > _fight_heat else _fight_heat_fall
+	_fight_heat = move_toward(_fight_heat, _fight_heat_target, rate * real_delta)
+	_apply_fight_heat()
+
+
+## Starts the fight music of a world with only its calm layer sounding.
+func play_fight_music(world_id: StringName, fade_seconds: float = MUSIC_FADE_DEFAULT) -> void:
+	_fight_heat = 0.0
+	_fight_heat_target = 0.0
+	play_music(StringName("fight_%s" % (world_id if FIGHT_THEMES.has(world_id) else FIGHT_THEMES[0])), fade_seconds)
+	_apply_fight_heat()
+
+
+## How hot the duel is, 0 to 1: drums and bass come in from about 0.3, the riff on top from about 0.7.
+## `at_once` skips the slow way down (a knockout takes the band out from under the fight).
+func set_fight_heat(heat: float, at_once: bool = false) -> void:
+	_fight_heat_target = clampf(heat, 0.0, 1.0)
+	_fight_heat_fall = HEAT_CUT if at_once or (_fight_heat_fall == HEAT_CUT and _fight_heat_target < _fight_heat) else HEAT_FALL
+
+
+func get_fight_heat() -> float:
+	return _fight_heat
+
+
+func _apply_fight_heat() -> void:
+	if _fight_stream == null:
+		return
+	_fight_stream.set_sync_stream_volume(1, _layer_db(smoothstep(0.15, 0.45, _fight_heat)))
+	_fight_stream.set_sync_stream_volume(2, _layer_db(smoothstep(0.6, 0.85, _fight_heat)))
+
+
+func _layer_db(level: float) -> float:
+	return maxf(linear_to_db(maxf(level, 0.001)), LAYER_SILENT_DB)
+
+
 func play_music(track_id: StringName, fade_seconds: float = MUSIC_FADE_DEFAULT) -> void:
 	if track_id == _music_track:
 		return
+	_fight_stream = null
 	var stream: AudioStream = _load_music(track_id)
 	_music_track = track_id
 	if _music_tween != null and _music_tween.is_valid():
@@ -706,7 +761,24 @@ func _resolve_path(key: String) -> String:
 	return SFX_DIR + key + ".wav"
 
 
+## The three layers of a fight theme as one stream.
+func _load_fight_theme(track_id: StringName) -> AudioStream:
+	var theme: AudioStreamSynchronized = AudioStreamSynchronized.new()
+	theme.stream_count = FIGHT_LAYERS.size()
+	for index in range(FIGHT_LAYERS.size()):
+		var path: String = "%s%s_%s.ogg" % [MUSIC_DIR, track_id, FIGHT_LAYERS[index]]
+		if not ResourceLoader.exists(path):
+			return null
+		var layer: AudioStreamOggVorbis = load(path) as AudioStreamOggVorbis
+		layer.loop = true
+		theme.set_sync_stream(index, layer)
+	return theme
+
+
 func _load_music(track_id: StringName) -> AudioStream:
+	if String(track_id).begins_with("fight_"):
+		_fight_stream = _load_fight_theme(track_id) as AudioStreamSynchronized
+		return _fight_stream
 	if not MUSIC_TRACKS.has(track_id):
 		return null
 	var path: String = MUSIC_DIR + str(MUSIC_TRACKS[track_id])
