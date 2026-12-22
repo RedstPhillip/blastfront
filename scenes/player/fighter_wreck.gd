@@ -2,8 +2,8 @@ class_name FighterWreck
 extends Node2D
 
 ## What is left of a knocked-out fighter: the body flies off the way the last hit threw it, bounces, rolls
-## out and lies there, limbs and headband trailing, while the gun spins away on its own. Drawn only: it
-## takes part in nothing, and every peer runs its own.
+## out and lies there in its vest and boots, limbs and headband trailing, while the gun and the shield spin
+## away on their own. Drawn only: it takes part in nothing, and every peer runs its own.
 
 const BODY_RADIUS: float = 15.0
 const GUN_RADIUS: float = 4.0
@@ -48,14 +48,13 @@ var _front: Node2D = null
 var _joints: Array[PackedVector2Array] = []
 var _joints_before: Array[PackedVector2Array] = []
 
-var _gun: Node2D = null
-var _gun_velocity: Vector2 = Vector2.ZERO
-var _gun_spin: float = 0.0
-var _gun_resting: bool = false
+## What flew out of the hands: {"node", "velocity", "spin", "resting", "flat" (the angle it lies at)}.
+var _loose: Array[Dictionary] = []
+var _boots: Array[Node2D] = []
 
 
 ## `body` is the living fighter's body sprite, copied with its colours and pattern. `gun` may be null.
-func setup(body: Sprite2D, gun: Node2D, team: Color, facing: float, light: Vector2) -> void:
+func setup(body: Sprite2D, gun: WeaponExtensionVisuals, team: Color, facing: float, light: Vector2) -> void:
 	_team = team
 	_facing = facing
 	_light = light
@@ -98,17 +97,44 @@ func setup(body: Sprite2D, gun: Node2D, team: Color, facing: float, light: Vecto
 	_behind.draw.connect(_draw_limbs.bind(_behind, [0, 1, 2]))
 	_front.draw.connect(_draw_limbs.bind(_front, [3]))
 	if gun != null:
-		_gun = Node2D.new()
-		_gun.top_level = true
-		_gun.z_index = 1
-		add_child(_gun)
-		var copy: Node2D = gun.duplicate(0) as Node2D
-		copy.position = Vector2.ZERO
-		copy.scale = Vector2(absf(gun.global_scale.x), absf(gun.global_scale.y) * signf(gun.scale.y))
-		copy.rotation = 0.0
-		_gun.add_child(copy)
-		_gun.global_position = gun.global_position
-		_gun.rotation = gun.global_rotation
+		var held: Transform2D = gun.global_transform
+		var holder: Node2D = _add_loose(held * WeaponExtensionVisuals.ART_OFFSET, held.x.angle())
+		var art: Node2D = Node2D.new()
+		art.scale = Vector2(held.x.length(), held.y.length() * signf(held.determinant()))
+		art.add_child(gun.loose_copy())
+		holder.add_child(art)
+
+
+## The armor the fighter fell in: the vest stays on the body and the boots on the feet, the shield is knocked
+## out of the hand at `hand`. Comes after setup.
+func wear(loadout: ArmorLoadout, hand: Vector2) -> void:
+	if loadout == null:
+		return
+	var vest: ArmorItemData = loadout.get_equipped_item(ArmorItemData.CATEGORY_VEST)
+	if vest != null:
+		_pivot.add_child(ArmorArtView.create(vest, _team, ArmorVisualRoot.IN_GAME_OUTLINE))
+	var boots: ArmorItemData = loadout.get_equipped_item(ArmorItemData.CATEGORY_BOOTS)
+	if boots != null:
+		for _foot in range(2):
+			var boot: Node2D = Node2D.new()
+			boot.scale = Vector2(_facing, 1.0)
+			boot.add_child(ArmorArtView.create(boots, _team, ArmorVisualRoot.IN_GAME_OUTLINE))
+			add_child(boot)
+			_boots.append(boot)
+	var shield: ArmorItemData = loadout.get_equipped_item(ArmorItemData.CATEGORY_SHIELD)
+	if shield != null:
+		_add_loose(hand, 0.0, PI * 0.5).add_child(ArmorArtView.create(shield, _team, ArmorVisualRoot.IN_GAME_OUTLINE))
+
+
+func _add_loose(at: Vector2, angle: float, flat: float = 0.0) -> Node2D:
+	var node: Node2D = Node2D.new()
+	node.top_level = true
+	node.z_index = 1
+	add_child(node)
+	node.position = at
+	node.rotation = angle
+	_loose.append({"node": node, "velocity": Vector2.ZERO, "spin": 0.0, "resting": false, "flat": flat})
+	return node
 
 
 ## `direction` is where the hit pushed, `force` 0..1 how hard it was, `carried` the fighter's own motion.
@@ -122,9 +148,11 @@ func launch(direction: Vector2, force: float, carried: Vector2, leaves_paint: bo
 	velocity = velocity.limit_length(LAUNCH_SPEED.y * 1.15)
 	_spin = signf(push.x if push.x != 0.0 else -_facing) * lerpf(7.0, 15.0, force)
 	_headband.push(-velocity)
-	if _gun != null:
-		_gun_velocity = push.rotated(-0.5 * signf(push.x)) * strength * 0.55 + Vector2(-_facing * 60.0, -260.0)
-		_gun_spin = -_spin * 1.5
+	for index in range(_loose.size()):
+		# The first goes up and over, a second one flatter and the other way round.
+		var side: float = 1.0 if index == 0 else -0.6
+		_loose[index]["velocity"] = push.rotated(-0.5 * side * signf(push.x)) * strength * 0.55 + Vector2(-_facing * 60.0 * side, -260.0 + 90.0 * index)
+		_loose[index]["spin"] = -_spin * 1.5 * side
 
 
 func _ready() -> void:
@@ -140,16 +168,21 @@ func _physics_process(delta: float) -> void:
 	_age += delta
 	if _age > LIE_SECONDS:
 		modulate.a = 1.0 - (_age - LIE_SECONDS) / FADE_SECONDS
-		if _gun != null:
-			_gun.modulate.a = modulate.a
+		for piece in _loose:
+			(piece["node"] as Node2D).modulate.a = modulate.a
 		if modulate.a <= 0.0:
 			queue_free()
 			return
 	if not _resting:
 		_move_body(delta)
-	if _gun != null and not _gun_resting:
-		_move_gun(delta)
+	for piece in _loose:
+		if not piece["resting"]:
+			_move_loose(piece, delta)
 	_move_limbs(delta)
+	for index in range(_boots.size()):
+		var leg: PackedVector2Array = _joints[index]
+		_boots[index].global_position = leg[2]
+		_boots[index].rotation = (leg[2] - leg[1]).angle() - PI * 0.5
 	if _material != null:
 		var local: Vector2 = _light.rotated(-_pivot.rotation)
 		if _body.flip_h:
@@ -213,26 +246,31 @@ func _thud(speed: float) -> void:
 		ImpactDecals.splatter_around(_ground, _team, 2, 40.0)
 
 
-func _move_gun(delta: float) -> void:
-	_gun_velocity.y += GRAVITY * WorldConditions.gravity_scale * delta
-	_gun.global_position += _gun_velocity * delta
-	_gun.rotation += _gun_spin * delta
-	var contact: Dictionary = _contact(_gun.global_position, GUN_RADIUS)
+func _move_loose(piece: Dictionary, delta: float) -> void:
+	var node: Node2D = piece["node"]
+	var speed: Vector2 = piece["velocity"]
+	speed.y += GRAVITY * WorldConditions.gravity_scale * delta
+	node.global_position += speed * delta
+	node.rotation += float(piece["spin"]) * delta
+	var contact: Dictionary = _contact(node.global_position, GUN_RADIUS)
 	if contact.is_empty():
+		piece["velocity"] = speed
 		return
 	var normal: Vector2 = contact["normal"]
-	_gun.global_position = contact["point"] + normal * GUN_RADIUS
-	var into: float = -_gun_velocity.dot(normal)
+	node.global_position = contact["point"] + normal * GUN_RADIUS
+	var into: float = -speed.dot(normal)
 	if into > 120.0:
-		AudioDirector.play_at(&"casing", _gun.global_position, 4.0, 0.6)
-	_gun_velocity = _gun_velocity.bounce(normal) * 0.38 if into > 0.0 else _gun_velocity
-	_gun_spin *= -0.45
-	if _gun_velocity.length() < 60.0 and normal.y < -0.6:
-		_gun_resting = true
+		AudioDirector.play_at(&"casing", node.global_position, 4.0, 0.6)
+	if into > 0.0:
+		speed = speed.bounce(normal) * 0.38
+	piece["velocity"] = speed
+	piece["spin"] = float(piece["spin"]) * -0.45
+	if speed.length() < 60.0 and normal.y < -0.6:
+		piece["resting"] = true
 		# It settles flat on whatever it landed on.
-		var flat: float = normal.angle() + PI * 0.5
-		var nearest: float = flat + roundf((_gun.rotation - flat) / PI) * PI
-		create_tween().tween_property(_gun, "rotation", nearest, 0.12)
+		var flat: float = normal.angle() + PI * 0.5 + float(piece["flat"])
+		var nearest: float = flat + roundf((node.rotation - flat) / PI) * PI
+		create_tween().tween_property(node, "rotation", nearest, 0.12)
 
 
 ## The closest solid ground within `radius`, as point and normal; empty in free air.
@@ -291,6 +329,8 @@ func _draw_limbs(canvas: Node2D, limbs: Array) -> void:
 		FighterArt.draw_limb(canvas, points, widths, fill if limb == 3 else fill.darkened(0.18))
 		var end: Vector2 = points[points.size() - 1]
 		if limb < 2:
+			if not _boots.is_empty():
+				continue
 			var along: float = (end - points[points.size() - 3]).angle() - PI * 0.5
 			FighterArt.draw_boot(canvas, end, _facing, along * _facing, _team)
 		else:

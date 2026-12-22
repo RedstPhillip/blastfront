@@ -2036,6 +2036,31 @@ func _build_script() -> void:
 			_at(23.0, "call", func(): _kc_cost_report("puppets removed"); for p in _kc_cam()._puppets: _kc_cam().add_child(p))
 			_at(33.0, "call", func(): _kc_cost_report("puppets idle again"))
 			_at(33.2, "quit")
+		"ko_armor":
+			# A fighter in full armor is knocked out: vest and boots go with the body, shield and gun fly off.
+			_at(0.1, "call", func():
+				var settings = root.get_node("UserSettings")
+				settings.set_value(&"gameplay_kill_cam", 0)
+				settings.set_value(&"gameplay_bot_phase_shop", false))
+			_at(0.3, "call", func(): _main.start_bot_match())
+			_at(1.0, "call", func():
+				_kc_calm_bot()
+				var armor = root.get_node("ArmorInventory")
+				for piece in armor.get_reward_definitions():
+					if str(piece.item_id) in ["frosty_shield_mk1", "stationary_armor_mk1", "jump_boots_mk1"]:
+						armor.equip_for_player(2, piece.duplicate(true))
+				_dash_spot = _build_test_floor(Vector2(380.0, 150.0), 760.0))
+			for at in [1.2, 2.0, 2.4]:
+				_at(at, "call", func(): _kc_place(620.0, 760.0))
+			# Two notices are up when the point banner comes in: they step below it.
+			_at(2.3, "call", func():
+				for title in ["HIGH TIDE", "DEBRIEF"]:
+					get_first_node_in_group(&"hud_toasts").push(title, "Low ground floods", Color(0.5, 0.92, 1.0), &""))
+			_at(2.45, "shot", "ko_armor_before")
+			_at(2.5, "call", func(): _kc_kill(1, 2))
+			for i in range(12):
+				_at(2.6 + i * 0.12, "shot", "ko_armor_%02d" % i)
+			_at(4.2, "quit")
 		"killcam_look":
 			# A ricochet kill on a plain rig above Verdant (P1 Bouncy Bullets MK III bounces a round off the floor
 			# into a parked P2), the replay shot frame by frame; a sniper kill across 650 px; the match-winning kill

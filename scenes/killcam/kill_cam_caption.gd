@@ -10,8 +10,11 @@ const TOP_WASH: float = 150.0
 const BOTTOM_WASH: float = 190.0
 ## The line sits in the middle of the bottom edge, clear of the HUD's player cards in both corners.
 const LINE_WIDTH: float = 560.0
+const TAIL_GAP: float = 8.0
 const CARD_CLEARANCE: float = 340.0
 const KILL_FONT_SIZE: int = 30
+## A long name gets smaller before anything of it is cut off.
+const KILL_FONT_SIZE_MIN: int = 19
 
 var _label_head: String = ""
 var _label_tail: String = ""
@@ -36,7 +39,7 @@ func _ready() -> void:
 func play(label: String, accent: Color, skip_key: String) -> void:
 	var split: int = label.find(" · ")
 	_label_head = label if split < 0 else label.substr(0, split)
-	_label_tail = "" if split < 0 else label.substr(split)
+	_label_tail = "" if split < 0 else label.substr(split + 1)
 	_accent = accent
 	_skip_key = skip_key
 	_progress = 0.0
@@ -107,9 +110,13 @@ func _draw() -> void:
 	var font: Font = UiStyle.FONT_DISPLAY
 	var baseline: float = h - 54.0 - 4.0 * _punch
 	var size_now: int = KILL_FONT_SIZE
+	while size_now > KILL_FONT_SIZE_MIN and _line_width(font, size_now) > line_width - 14.0:
+		size_now -= 1
 	draw_rect(Rect2(x, baseline - 23.0, 3.0, 24.0), _accent)
 	var text_x: float = x + 14.0
 	var head_width: float = font.get_string_size(_label_head, HORIZONTAL_ALIGNMENT_LEFT, -1, size_now).x
+	if _label_tail != "":
+		head_width += TAIL_GAP
 	draw_string_outline(font, Vector2(text_x, baseline), _label_head, HORIZONTAL_ALIGNMENT_LEFT, -1, size_now, 6, Color(0.0, 0.0, 0.0, 0.55))
 	draw_string(font, Vector2(text_x, baseline), _label_head, HORIZONTAL_ALIGNMENT_LEFT, -1, size_now, LoadoutStyle.TEXT)
 	if _label_tail != "":
@@ -126,3 +133,10 @@ func _draw() -> void:
 		var chip_x: float = x + line_width - skip_width - 8.0 - maxf(label_font.get_string_size(_skip_key, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x + 10.0, 18.0)
 		var chip_width: float = LoadoutStyle.draw_key_chip(self, Vector2(chip_x, bar_y + 8.0), _skip_key, 18.0)
 		draw_string(label_font, Vector2(chip_x + chip_width + 8.0, bar_y + 21.0), "SKIP", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, LoadoutStyle.TEXT_MUTED)
+
+
+func _line_width(font: Font, font_size: int) -> float:
+	var width: float = font.get_string_size(_label_head, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	if _label_tail != "":
+		width += TAIL_GAP + font.get_string_size(_label_tail, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	return width

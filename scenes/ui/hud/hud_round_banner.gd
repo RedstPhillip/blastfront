@@ -66,6 +66,11 @@ func _layout() -> void:
 	_count.pivot_offset = _count.size * 0.5
 
 
+## True while a point banner spans the top of the screen.
+func is_point_showing() -> bool:
+	return _bar_stripe.visible
+
+
 ## Round intro: title, optional subtitle and a countdown ending in FIGHT exactly at `duration`.
 func play_intro(round_number: int, duration: float, subtitle: String, title_override: String = "") -> void:
 	_kill_sequences()

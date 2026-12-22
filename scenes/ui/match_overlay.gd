@@ -145,6 +145,7 @@ func _draw_sandbox_hint() -> void:
 
 
 func _process(delta: float) -> void:
+	_toasts.set_below_banner(_banner.is_point_showing())
 	if _sandbox_hint.visible:
 		_sandbox_hint_time += delta
 		_sandbox_hint.modulate.a = lerpf(1.0, 0.45, smoothstep(6.0, 7.5, _sandbox_hint_time))

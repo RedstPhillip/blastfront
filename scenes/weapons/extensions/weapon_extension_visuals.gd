@@ -61,6 +61,17 @@ func clear_all() -> void:
 	queue_redraw()
 
 
+## The same gun on its own, drawn around its middle: for a gun that has left the hand.
+func loose_copy() -> WeaponExtensionVisuals:
+	var copy: WeaponExtensionVisuals = WeaponExtensionVisuals.new()
+	copy.sprite_path = NodePath()
+	copy.muzzle_path = NodePath()
+	copy.position = -ART_OFFSET
+	copy._config = _config.duplicate(true)
+	copy._accent = _accent
+	return copy
+
+
 func _art_transform() -> Transform2D:
 	return Transform2D(0.0, Vector2(-ART_SCALE, ART_SCALE), 0.0, ART_OFFSET)
 

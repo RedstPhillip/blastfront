@@ -2191,7 +2191,8 @@ func _throw_wreck(carried: Vector2, leaves_paint: bool) -> void:
 	var damage: int = maxi(_pending_hit_damage, _last_hit_damage)
 	var light: Vector2 = Vector2(-_light_direction.x, _light_direction.y) if _body_sprite.flip_h else _light_direction
 	var wreck: FighterWreck = FighterWreck.new()
-	wreck.setup(_body_sprite, get_node_or_null(^"Gun/VisualRoot") as Node2D, get_visual_tint(), signf(last_dir) if last_dir != 0.0 else 1.0, light.rotated(_body_sprite.global_rotation))
+	wreck.setup(_body_sprite, get_node_or_null(^"Gun/VisualRoot/ExtensionVisuals") as WeaponExtensionVisuals, get_visual_tint(), signf(last_dir) if last_dir != 0.0 else 1.0, light.rotated(_body_sprite.global_rotation))
+	wreck.wear(ArmorInventory.get_loadout_for_player(_get_effective_armor_player_slot()), global_position + Vector2(-signf(last_dir) * 14.0, 2.0))
 	var world: Node = get_tree().get_first_node_in_group(GameSettings.GAME_WORLD_GROUP)
 	wreck.position = global_position
 	(world if world != null else get_parent()).add_child(wreck)
