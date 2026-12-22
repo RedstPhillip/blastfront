@@ -1,19 +1,25 @@
 extends Control
 class_name SummaryPage
 
-## The set summary between sets, in the frame the loadout and research pages share (see LoadoutStyle): the
-## score and the coin ledger of the last set on the left, the dock on the right with the countdown, who is
-## ready, the orders and the Ready Up button where the research page has Hold to Research. The ledger counts
-## up line by line with coin ticks when the page opens; once the balance buys something, a Spend button
-## points to the shop.
+## The set summary between sets, in the frame the loadout and research pages share (see LoadoutStyle): both
+## fighters face each other with everything they wear and carry, the score and the set's numbers stand between
+## them, and what the set paid runs along the bottom, counted up with coin ticks when the page opens. The dock
+## on the right has the countdown, who is ready, the orders and the Ready Up button where the research page has
+## Hold to Research. Once the balance buys something, a button points to the shop.
 
 signal spend_requested
 
 const URGENT_SECONDS: int = 5
 const LEFT: float = 48.0
-const ROW_HEIGHT: float = 38.0
-const SCORE_TOP: float = 30.0
-const LEDGER_TOP: float = 198.0
+const SCORE_TOP: float = 22.0
+const FIGHTERS_TOP: float = 36.0
+const FIGHTER_SIZE: Vector2 = Vector2(386.0, 376.0)
+const MIDDLE_WIDTH: float = 268.0
+const COMPARE_TOP: float = 158.0
+const COMPARE_ROW: float = 25.0
+const LEDGER_TOP: float = 444.0
+const LEDGER_HEIGHT: float = 62.0
+const BALANCE_TOP: float = 536.0
 const DOCK_WIDTH: float = LoadoutStyle.DOCK_WIDTH
 const DOCK_PAD: float = LoadoutStyle.DOCK_PAD
 
@@ -26,6 +32,12 @@ var _ready_button: Button = null
 var _spend_button: Button = null
 var _tracker: HudQuestTracker = null
 var _prompt_bar: UiPromptBar = null
+var _fighters: Array[IntermissionFighter] = []
+## The part under the cursor on either side, described between the fighters in place of the numbers.
+var _hovered_item: Variant = null
+var _detail: Label = null
+## The numbers of the set, yours left and the rival's right: {"label", "mine", "theirs"}.
+var _compare: Array[Dictionary] = []
 ## Ledger lines: {"label", "detail", "coins", "shown", "pop"}; "shown" counts up during the reveal.
 var _rows: Array[Dictionary] = []
 var _earned: int = 0
@@ -35,6 +47,9 @@ var _shown_balance: float = 0.0
 var _revealing: bool = false
 var _last_countdown: int = -1
 var _countdown_pop: float = 0.0
+## The point just won lands a moment after the page opens.
+var _point_pop: float = 0.0
+var _point_shown: bool = true
 
 
 func _ready() -> void:
@@ -76,6 +91,22 @@ func _build() -> void:
 	_content.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_content.draw.connect(_draw_content)
 	add_child(_content)
+	for slot in [_local_slot, _remote_slot]:
+		var fighter: IntermissionFighter = IntermissionFighter.new()
+		fighter.player_slot = slot
+		fighter.mirrored = slot == _remote_slot
+		fighter.size = FIGHTER_SIZE
+		fighter.item_hovered.connect(_on_item_hovered)
+		_content.add_child(fighter)
+		_fighters.append(fighter)
+	_detail = LoadoutStyle.label("", UiStyle.FONT_BODY, 14, LoadoutStyle.TEXT_SECONDARY)
+	_detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_detail.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	_detail.max_lines_visible = 5
+	_detail.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_detail.visible = false
+	_content.add_child(_detail)
 
 	_spend_button = Button.new()
 	_spend_button.text = _spend_label()
@@ -118,8 +149,12 @@ func _layout() -> void:
 	_tracker.position = Vector2(DOCK_PAD - 10.0, 222.0)
 	_ready_button.position = Vector2(DOCK_PAD, _dock.size.y - 96.0)
 	_ready_button.size = Vector2(DOCK_WIDTH - DOCK_PAD * 2.0, 48.0)
-	_spend_button.size = Vector2(210.0, 40.0)
-	_spend_button.position = Vector2(_content.size.x - LEFT - _spend_button.size.x, _balance_top() + 12.0)
+	_fighters[0].position = Vector2(LEFT, FIGHTERS_TOP)
+	_fighters[1].position = Vector2(_content.size.x - LEFT - FIGHTER_SIZE.x, FIGHTERS_TOP)
+	_detail.position = Vector2(_content.size.x * 0.5 - MIDDLE_WIDTH * 0.5 + 12.0, COMPARE_TOP + 40.0)
+	_detail.size = Vector2(MIDDLE_WIDTH - 24.0, 84.0)
+	_spend_button.size = Vector2(196.0, 40.0)
+	_spend_button.position = Vector2(_content.size.x - LEFT - _spend_button.size.x, BALANCE_TOP + 6.0)
 	_prompt_bar.position = Vector2(LEFT, size.y - 42.0)
 	_prompt_bar.size = Vector2(size.x - DOCK_WIDTH - 72.0, 22.0)
 	_content.queue_redraw()
@@ -133,7 +168,7 @@ func _on_device_changed(_using_gamepad: bool) -> void:
 
 ## The shop is the loadout page, one page to the left: Q on the keyboard, LB on a pad.
 func _spend_label() -> String:
-	return "SPEND COINS  ·  %s" % ("LB" if InputDevice.using_gamepad else "Q")
+	return "OPEN SHOP  ·  %s" % ("LB" if InputDevice.using_gamepad else "Q")
 
 
 func _prompts() -> Array:
@@ -146,21 +181,35 @@ func _prompts() -> Array:
 
 func _load_ledger() -> void:
 	var earnings: Dictionary = OnlineMatch.get_last_set_earnings(_local_slot)
+	var theirs: Dictionary = OnlineMatch.get_last_set_earnings(_remote_slot)
 	var first_hit: bool = earnings.get("first_hit", false) == true
 	_rows = [
 		_row("Damage dealt", str(int(earnings.get("damage", 0))), int(earnings.get("damage_coins", 0))),
 		_row("Time alive", "%ds" % int(earnings.get("survival_seconds", 0)), int(earnings.get("survival_coins", 0))),
-		_row("Damage blocked", str(int(earnings.get("blocked_damage", 0))), int(earnings.get("block_coins", 0))),
+		_row("Blocked", str(int(earnings.get("blocked_damage", 0))), int(earnings.get("block_coins", 0))),
 		_row("First hit", "Yes" if first_hit else "—", int(earnings.get("first_hit_coins", 0))),
 	]
 	var interest: int = int(earnings.get("interest_bonus", 0))
 	if interest > 0:
 		_rows.append(_row("Interest", "Research", interest))
 	_earned = int(earnings.get("earned", 0))
+	_compare = []
+	for entry in [["Damage dealt", "damage"], ["Hits landed", "hits"], ["Best hit", "best_hit"], ["Blocked", "blocked_damage"]]:
+		_compare.append({"label": entry[0], "mine": int(earnings.get(entry[1], 0)), "theirs": int(theirs.get(entry[1], 0))})
 
 
 func _row(label: String, detail: String, coins: int) -> Dictionary:
 	return {"label": label, "detail": detail, "coins": coins, "shown": float(coins), "pop": 0.0}
+
+
+func _on_item_hovered(item: Variant) -> void:
+	_hovered_item = item
+	_detail.visible = item != null
+	if item is WeaponExtensionItem:
+		_detail.text = (item as WeaponExtensionItem).definition.description
+	elif item is ArmorItemData:
+		_detail.text = (item as ArmorItemData).description
+	_content.queue_redraw()
 
 
 func _refresh() -> void:
@@ -231,8 +280,18 @@ func _play_reveal() -> void:
 		row["shown"] = 0.0
 	_revealing = true
 	_spend_button.visible = false
+	var winner: int = OnlineMatch.last_winner_slot
+	_point_shown = int(OnlineMatch.match_points.get(winner, 0)) <= 0
 	var tween: Tween = create_tween()
 	tween.tween_interval(0.35)
+	if not _point_shown:
+		tween.tween_callback(func() -> void:
+			_point_shown = true
+			_point_pop = 1.0
+			_fighters[0 if winner == _local_slot else 1].cheer()
+			AudioDirector.play(&"ui_confirm", -4.0)
+			set_process(true))
+		tween.tween_interval(0.35)
 	for index in range(_rows.size()):
 		var coins: int = int(_rows[index]["coins"])
 		tween.tween_method(func(value: float) -> void:
@@ -268,65 +327,95 @@ func _process(delta: float) -> void:
 		busy = busy or float(row["pop"]) > 0.0
 	_earned_pop = move_toward(_earned_pop, 0.0, delta * 4.0)
 	_countdown_pop = move_toward(_countdown_pop, 0.0, delta * 2.5)
+	_point_pop = move_toward(_point_pop, 0.0, delta * 2.6)
 	_content.queue_redraw()
 	_dock.queue_redraw()
-	if not busy and _earned_pop <= 0.0 and _countdown_pop <= 0.0:
+	if not busy and _earned_pop <= 0.0 and _countdown_pop <= 0.0 and _point_pop <= 0.0:
 		set_process(false)
 
 
 # --- Drawing ---------------------------------------------------------------------------------------------
 
-func _ledger_bottom() -> float:
-	return LEDGER_TOP + 30.0 + float(maxi(_rows.size(), 4)) * ROW_HEIGHT
-
-
-func _balance_top() -> float:
-	return _ledger_bottom() + 78.0
-
-
 func _draw_content() -> void:
 	var width: float = _content.size.x - LEFT * 2.0
-	_draw_score(width)
+	_draw_score()
+	if _hovered_item != null:
+		_draw_item_title()
+	else:
+		_draw_compare()
+	_draw_ledger(width)
 
-	LoadoutStyle.draw_eyebrow(_content, LEFT, LEDGER_TOP, width, "SET EARNINGS")
-	var y: float = LEDGER_TOP + 30.0
-	for row in _rows:
-		var coins: int = int(row["coins"])
-		var center: float = y + ROW_HEIGHT * 0.5
-		_content.draw_string(UiStyle.FONT_UI, Vector2(LEFT, center + 5.0), str(row["label"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, LoadoutStyle.TEXT)
-		_content.draw_string(UiStyle.FONT_BOLD, Vector2(LEFT + 210.0, center + 5.0), str(row["detail"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, LoadoutStyle.TEXT_SECONDARY)
-		_draw_coins(Vector2(LEFT + width, center), "+%d" % int(roundf(float(row["shown"]))), 17, 1.0 + 0.18 * sin(float(row["pop"]) * PI), coins > 0 and float(row["shown"]) > 0.5)
-		_content.draw_line(Vector2(LEFT, y + ROW_HEIGHT), Vector2(LEFT + width, y + ROW_HEIGHT), LoadoutStyle.EDGE_SOFT, 1.0)
-		y += ROW_HEIGHT
-	var total_y: float = _ledger_bottom() + 28.0
-	_content.draw_string(UiStyle.FONT_BOLD, Vector2(LEFT, total_y + 5.0), "EARNED THIS SET", HORIZONTAL_ALIGNMENT_LEFT, -1, LoadoutStyle.EYEBROW_SIZE, LoadoutStyle.TEXT_SECONDARY)
-	_draw_coins(Vector2(LEFT + width, total_y), "+%d" % int(roundf(_shown_earned)), 22, 1.0 + 0.22 * sin(_earned_pop * PI), _earned > 0 and _shown_earned > 0.5)
-
-	var balance_top: float = _balance_top()
-	LoadoutStyle.draw_eyebrow(_content, LEFT, balance_top, width, "BALANCE")
 	var balance_text: String = str(int(roundf(_shown_balance)))
-	LoadoutStyle.draw_coin(_content, Vector2(LEFT + 13.0, balance_top + 38.0), 12.0)
-	_content.draw_string(UiStyle.FONT_DISPLAY, Vector2(LEFT + 34.0, balance_top + 52.0), balance_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 38, LoadoutStyle.COIN)
-	var number_width: float = UiStyle.FONT_DISPLAY.get_string_size(balance_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 38).x
-	_content.draw_string(UiStyle.FONT_BOLD, Vector2(LEFT + 42.0 + number_width, balance_top + 50.0), "COINS", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, LoadoutStyle.TEXT_SECONDARY)
+	_content.draw_string(UiStyle.FONT_BOLD, Vector2(LEFT, BALANCE_TOP + 8.0), "BALANCE", HORIZONTAL_ALIGNMENT_LEFT, -1, LoadoutStyle.EYEBROW_SIZE, LoadoutStyle.TEXT_SECONDARY)
+	LoadoutStyle.draw_coin(_content, Vector2(LEFT + 12.0, BALANCE_TOP + 32.0), 11.0)
+	_content.draw_string(UiStyle.FONT_DISPLAY, Vector2(LEFT + 32.0, BALANCE_TOP + 45.0), balance_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 36, LoadoutStyle.COIN)
+	_content.draw_string(UiStyle.FONT_BOLD, Vector2(LEFT + 170.0, BALANCE_TOP + 8.0), "EARNED THIS SET", HORIZONTAL_ALIGNMENT_LEFT, -1, LoadoutStyle.EYEBROW_SIZE, LoadoutStyle.TEXT_SECONDARY)
+	var earned_size: int = int(roundf(28.0 * (1.0 + 0.22 * sin(_earned_pop * PI))))
+	_content.draw_string(UiStyle.FONT_DISPLAY, Vector2(LEFT + 168.0, BALANCE_TOP + 43.0), "+%d" % int(roundf(_shown_earned)), HORIZONTAL_ALIGNMENT_LEFT, -1, earned_size,
+		LoadoutStyle.TEXT if _earned > 0 and _shown_earned > 0.5 else LoadoutStyle.TEXT_MUTED)
 
 
-## Sets won so far, each player under their own colour, with one pip per set up to the match target.
-func _draw_score(width: float) -> void:
+## What each line of the ledger paid, side by side: the deed, how much of it, and the coins.
+func _draw_ledger(width: float) -> void:
+	LoadoutStyle.draw_eyebrow(_content, LEFT, LEDGER_TOP, width, "SET EARNINGS")
+	var gap: float = 6.0
+	var cell_width: float = (width - gap * float(_rows.size() - 1)) / float(_rows.size())
+	for index in range(_rows.size()):
+		var row: Dictionary = _rows[index]
+		var coins: int = int(row["coins"])
+		var paid: bool = coins > 0 and float(row["shown"]) > 0.5
+		var pop: float = sin(float(row["pop"]) * PI)
+		var cell: Rect2 = Rect2(LEFT + float(index) * (cell_width + gap), LEDGER_TOP + 16.0, cell_width, LEDGER_HEIGHT)
+		_content.draw_rect(cell, LoadoutStyle.with_alpha(LoadoutStyle.CARD.lerp(LoadoutStyle.CARD_HOVER, pop), 0.9 if paid else 0.5))
+		_content.draw_string(UiStyle.FONT_UI, cell.position + Vector2(12.0, 21.0), str(row["label"]), HORIZONTAL_ALIGNMENT_LEFT, cell_width - 20.0, 13, LoadoutStyle.TEXT_SECONDARY if paid else LoadoutStyle.TEXT_MUTED)
+		_content.draw_string(UiStyle.FONT_BOLD, cell.position + Vector2(12.0, 47.0), str(row["detail"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 19, LoadoutStyle.TEXT if paid else LoadoutStyle.TEXT_MUTED)
+		_draw_coins(Vector2(cell.end.x - 12.0, cell.position.y + 40.0), "+%d" % int(roundf(float(row["shown"]))), 19, 1.0 + 0.18 * pop, paid)
+
+
+## Sets won, between the two fighters, with one pip per set up to the match target under each number.
+func _draw_score() -> void:
 	var target: int = GameSettings.ONLINE_MATCH_SET_WINS_TO_WIN
-	LoadoutStyle.draw_eyebrow(_content, LEFT, SCORE_TOP, width, "SETS", "FIRST TO %d" % target)
-	var sides: Array = [[_local_slot, LEFT], [_remote_slot, LEFT + 132.0]]
-	for side in sides:
+	var center: float = _content.size.x * 0.5
+	_content.draw_string(UiStyle.FONT_BOLD, Vector2(center - 80.0, SCORE_TOP + 8.0), "FIRST TO %d" % target, HORIZONTAL_ALIGNMENT_CENTER, 160.0, LoadoutStyle.EYEBROW_SIZE, LoadoutStyle.TEXT_MUTED)
+	for side in [[_local_slot, -1.0], [_remote_slot, 1.0]]:
 		var slot: int = side[0]
-		var x: float = side[1]
+		var x: float = center + float(side[1]) * 62.0
 		var points: int = int(OnlineMatch.match_points.get(slot, 0))
+		var just_won: bool = slot == OnlineMatch.last_winner_slot
+		if just_won and not _point_shown:
+			points -= 1
 		var color: Color = UiStyle.player_color(slot)
-		_content.draw_string(UiStyle.FONT_BOLD, Vector2(x, SCORE_TOP + 36.0), _name(slot), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, color)
-		_content.draw_string(UiStyle.FONT_DISPLAY, Vector2(x - 3.0, SCORE_TOP + 100.0), str(points), HORIZONTAL_ALIGNMENT_LEFT, -1, 64, LoadoutStyle.TEXT)
+		var pop: float = _point_pop if just_won else 0.0
+		var number_size: int = int(roundf(64.0 * (1.0 + 0.3 * sin(pop * PI))))
+		_content.draw_string(UiStyle.FONT_BOLD, Vector2(x - 60.0, SCORE_TOP + 34.0), LoadoutStyle.fit_text(_name(slot), UiStyle.FONT_BOLD, 14, 116.0), HORIZONTAL_ALIGNMENT_CENTER, 120.0, 14, color)
+		_content.draw_string(UiStyle.FONT_DISPLAY, Vector2(x - 60.0, SCORE_TOP + 92.0 + float(number_size - 64) * 0.36), str(points), HORIZONTAL_ALIGNMENT_CENTER, 120.0, number_size, LoadoutStyle.TEXT.lerp(color, pop))
 		for pip in range(target):
-			var rect: Rect2 = Rect2(Vector2(x + float(pip) * 18.0, SCORE_TOP + 114.0), Vector2(13.0, 4.0))
-			_content.draw_rect(rect, color if pip < points else Color(1, 1, 1, 0.1))
-	_content.draw_string(UiStyle.FONT_DISPLAY, Vector2(LEFT + 66.0, SCORE_TOP + 92.0), "–", HORIZONTAL_ALIGNMENT_CENTER, 52.0, 40, LoadoutStyle.TEXT_MUTED)
+			var rect: Rect2 = Rect2(Vector2(x - float(target) * 9.0 + 2.5 + float(pip) * 18.0, SCORE_TOP + 104.0), Vector2(13.0, 4.0))
+			_content.draw_rect(rect, color if pip < points else Color(1, 1, 1, 0.14))
+	_content.draw_string(UiStyle.FONT_DISPLAY, Vector2(center - 26.0, SCORE_TOP + 84.0), "–", HORIZONTAL_ALIGNMENT_CENTER, 52.0, 34, LoadoutStyle.TEXT_MUTED)
+
+
+## Your number, what it counts, the rival's number. The higher one is bright; it is a fact, not advice.
+func _draw_compare() -> void:
+	var left: float = _content.size.x * 0.5 - 88.0
+	var right: float = _content.size.x * 0.5 + 88.0
+	for index in range(_compare.size()):
+		var entry: Dictionary = _compare[index]
+		var y: float = COMPARE_TOP + float(index) * COMPARE_ROW
+		var mine: int = int(entry["mine"])
+		var theirs: int = int(entry["theirs"])
+		_content.draw_string(UiStyle.FONT_UI, Vector2(left, y + 17.0), str(entry["label"]), HORIZONTAL_ALIGNMENT_CENTER, right - left, 13, LoadoutStyle.TEXT_SECONDARY)
+		_content.draw_string(UiStyle.FONT_BOLD, Vector2(left, y + 18.0), str(mine), HORIZONTAL_ALIGNMENT_LEFT, -1, 17, LoadoutStyle.TEXT if mine >= theirs and mine > 0 else LoadoutStyle.TEXT_MUTED)
+		_content.draw_string(UiStyle.FONT_BOLD, Vector2(left, y + 18.0), str(theirs), HORIZONTAL_ALIGNMENT_RIGHT, right - left, 17, LoadoutStyle.TEXT if theirs >= mine and theirs > 0 else LoadoutStyle.TEXT_MUTED)
+		if index > 0:
+			_content.draw_line(Vector2(left, y), Vector2(right, y), LoadoutStyle.EDGE_SOFT, 1.0)
+
+
+func _draw_item_title() -> void:
+	var info: Dictionary = LoadoutStyle.item_info(_hovered_item)
+	var left: float = _content.size.x * 0.5 - MIDDLE_WIDTH * 0.5
+	_content.draw_string(UiStyle.FONT_BOLD, Vector2(left, COMPARE_TOP + 8.0), "%s  ·  MK %s" % [LoadoutStyle.slot_label(info["slot"]), LoadoutStyle.roman(int(info["mark"]))], HORIZONTAL_ALIGNMENT_CENTER, MIDDLE_WIDTH, 11, LoadoutStyle.TEXT_MUTED)
+	_content.draw_string(UiStyle.FONT_DISPLAY, Vector2(left, COMPARE_TOP + 30.0), str(info["name"]), HORIZONTAL_ALIGNMENT_CENTER, MIDDLE_WIDTH, 18, LoadoutStyle.TEXT)
 
 
 ## A coin amount right-aligned at `anchor`, the coin glyph before it; muted when nothing was earned.

@@ -37,6 +37,9 @@ const COIN_BLOCK_REWARD: int = 2
 const COIN_FIRST_HIT_REWARD: int = 10
 const SHOP_MIN_PRICE: int = 8
 const SHOP_MAX_PRICE: int = 26
+## New offers for the whole shop: the first restock of an intermission, and what each further one adds.
+const SHOP_RESTOCK_COST: int = 3
+const SHOP_RESTOCK_COST_STEP: int = 2
 const EXTENSION_MAX_MARK: int = 3
 const EXTENSION_MERGE_MK2_COST: int = 12
 const EXTENSION_MERGE_MK3_COST: int = 20

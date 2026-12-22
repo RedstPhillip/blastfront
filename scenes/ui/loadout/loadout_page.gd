@@ -5,7 +5,7 @@ class_name LoadoutPage
 ## Inventories keep a stable order and keep installed items in place (marked as installed) so the grid
 ## never reshuffles. Every change animates on the stages, updates the stat strips with counting numbers
 ## and plays a matching sound. Works in the sandbox pause menu (everything unlocked, no shop) and in the
-## set intermission (shop, blueprints, recycler, merges).
+## set intermission, where the shop is a full-width shelf of offers between the workbench and what you own.
 
 const BASE_RELOAD_TIME: float = 1.2
 const BASE_AMMO: float = 3.0
@@ -57,6 +57,11 @@ const ARMOR_LOWER_IS_BETTER: Array[StringName] = [&"frosty_speed_multiplier"]
 const WEAPON_FILTERS: Array[StringName] = [&"", &"front", &"middle", &"ammo"]
 const ARMOR_FILTERS: Array[StringName] = [&"", &"shield", &"vest", &"boots"]
 const HOVER_CLEAR_DELAY: float = 0.15
+## The intermission's rows: the stages take what the shop shelf and the lockers leave.
+const LOCKER_HEIGHT: float = 78.0
+const SELL_CONFIRM_SECONDS: float = 2.4
+const MERGE_KEY: Key = KEY_M
+const SELL_KEY: Key = KEY_X
 
 var _shop_enabled: bool = false
 var _root_margin: MarginContainer = null
@@ -76,7 +81,7 @@ var _armor_tabs: Dictionary = {}
 var _weapon_tiles: Array[LoadoutItemTile] = []
 var _armor_tiles: Array[LoadoutItemTile] = []
 var _inspector: LoadoutInspector = null
-var _coin_label: Label = null
+var _restock_button: Button = null
 var _offer_tiles: Array[LoadoutRewardTile] = []
 var _saved_tiles: Array[LoadoutRewardTile] = []
 var _recycler: LoadoutRecycler = null
@@ -93,6 +98,13 @@ var _last_armor_equipped: Dictionary = {}
 var _opened: bool = false
 var _backdrop: bool = true
 var _prompt_bar: UiPromptBar = null
+var _grid_rows: int = MIN_GRID_ROWS
+## The part one more press of the sell key sells, and how long that offer stands.
+var _sell_armed: Variant = null
+var _sell_timer: float = 0.0
+## What the key prompts were last written for.
+var _prompt_state: Array = []
+var _dealt: bool = false
 
 
 func _ready() -> void:
@@ -102,6 +114,8 @@ func _ready() -> void:
 	_shop_enabled = NetworkSession.uses_set_flow()
 	_build_layout()
 	_merge_dialog = LoadoutMergeDialog.new()
+	# Over the operator, whose boots and shield lie on raised layers.
+	_merge_dialog.z_index = 5
 	add_child(_merge_dialog)
 	_merge_dialog.confirmed.connect(_confirm_pending_merge)
 	_merge_dialog.cancelled.connect(_cancel_pending_merge)
@@ -150,6 +164,18 @@ func set_top_inset(pixels: float) -> void:
 
 
 func _process(delta: float) -> void:
+	if _sell_armed != null:
+		_sell_timer -= delta
+		if _sell_timer <= 0.0:
+			_sell_armed = null
+			_update_prompts()
+	if _shop_enabled and is_visible_in_tree():
+		var tile: LoadoutItemTile = _tile_under_cursor()
+		var state: Array = [tile, tile.item, tile.equipped, InputDevice.using_gamepad] if tile != null else [InputDevice.using_gamepad]
+		if state != _prompt_state:
+			_prompt_state = state
+			_sell_armed = null
+			_update_prompts()
 	if not _inspecting:
 		return
 	var hovered: Control = get_viewport().gui_get_hovered_control()
@@ -183,6 +209,9 @@ func _build_layout() -> void:
 		_root_margin.add_theme_constant_override(side, 16)
 	_root_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_root_margin)
+	if _shop_enabled:
+		_build_intermission_layout()
+		return
 	var columns: HBoxContainer = HBoxContainer.new()
 	columns.add_theme_constant_override("separation", COLUMN_GAP)
 	columns.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -190,6 +219,41 @@ func _build_layout() -> void:
 	columns.add_child(_build_weapon_column())
 	columns.add_child(_build_center_column())
 	columns.add_child(_build_armor_column())
+
+
+## Three rows that keep the weapon left and the operator right: the stages with the details between them, the
+## shop shelf across the page, then the parts you own, the sell zone and the armor you own.
+func _build_intermission_layout() -> void:
+	_grid_rows = 1
+	_root_margin.add_theme_constant_override("margin_bottom", 10)
+	var rows: VBoxContainer = VBoxContainer.new()
+	rows.add_theme_constant_override("separation", 9)
+	rows.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root_margin.add_child(rows)
+	var stages: HBoxContainer = _row()
+	stages.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	rows.add_child(stages)
+	stages.add_child(_build_weapon_column())
+	stages.add_child(_build_center_column())
+	stages.add_child(_build_armor_column())
+	rows.add_child(_build_shop_shelf())
+	var lockers: HBoxContainer = _row()
+	rows.add_child(lockers)
+	var weapon: VBoxContainer = _column(WEAPON_COLUMN_WIDTH)
+	_build_weapon_locker(weapon)
+	lockers.add_child(weapon)
+	lockers.add_child(_build_sell_column())
+	var armor: VBoxContainer = _column(0.0)
+	armor.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_build_armor_locker(armor)
+	lockers.add_child(armor)
+
+
+func _row() -> HBoxContainer:
+	var row: HBoxContainer = HBoxContainer.new()
+	row.add_theme_constant_override("separation", COLUMN_GAP)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return row
 
 
 func _column(width: float) -> VBoxContainer:
@@ -209,7 +273,9 @@ func _build_weapon_column() -> Control:
 	var column: VBoxContainer = _column(WEAPON_COLUMN_WIDTH)
 	column.add_child(_header("WEAPON"))
 	_weapon_bay = LoadoutWeaponBay.new()
-	_weapon_bay.custom_minimum_size = Vector2(0.0, 236.0)
+	_weapon_bay.custom_minimum_size = Vector2(0.0, 200.0 if _shop_enabled else 236.0)
+	if _shop_enabled:
+		_weapon_bay.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_weapon_bay.part_dropped.connect(_equip_extension)
 	_weapon_bay.merge_requested.connect(_on_merge_requested)
 	_weapon_bay.reward_dropped.connect(_on_weapon_reward_dropped)
@@ -219,13 +285,18 @@ func _build_weapon_column() -> Control:
 	column.add_child(_weapon_bay)
 	_weapon_stats = LoadoutStatStrip.new()
 	column.add_child(_weapon_stats)
+	if not _shop_enabled:
+		_build_weapon_locker(column)
+	return column
+
+
+func _build_weapon_locker(column: VBoxContainer) -> void:
 	var labels: Dictionary = {&"": "ALL", &"front": "BARREL", &"middle": "OPTIC", &"ammo": "AMMO"}
 	column.add_child(_build_filter_row("EXTENSIONS", WEAPON_FILTERS, labels, _weapon_tabs, _set_weapon_filter))
 	var panel: Dictionary = _build_inventory_panel(WEAPON_GRID_COLUMNS, &"extension")
 	_weapon_scroll = panel["scroll"]
 	_weapon_grid = panel["grid"]
 	column.add_child(panel["panel"])
-	return column
 
 
 func _build_center_column() -> Control:
@@ -233,17 +304,14 @@ func _build_center_column() -> Control:
 	column.add_child(_header("DETAILS"))
 	_inspector = LoadoutInspector.new()
 	if _shop_enabled:
-		_inspector.preview_height = 70.0
+		_inspector.compact = true
 		_inspector.row_count = 4
-		_inspector.custom_minimum_size = Vector2(0.0, 300.0)
+		_inspector.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	else:
 		_inspector.preview_height = 176.0
 		_inspector.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	column.add_child(_inspector)
-	if _shop_enabled:
-		column.add_child(_build_shop_panel())
-	else:
-		column.add_child(_build_tips_panel())
+	column.add_child(_build_tips_panel())
 	return column
 
 
@@ -252,7 +320,9 @@ func _build_armor_column() -> Control:
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	column.add_child(_header("OPERATOR"))
 	_operator = LoadoutOperatorStage.new()
-	_operator.custom_minimum_size = Vector2(0.0, 236.0)
+	_operator.custom_minimum_size = Vector2(0.0, 200.0 if _shop_enabled else 236.0)
+	if _shop_enabled:
+		_operator.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_operator.armor_dropped.connect(_equip_armor)
 	_operator.merge_requested.connect(_on_merge_requested)
 	_operator.reward_dropped.connect(_on_armor_reward_dropped)
@@ -262,13 +332,18 @@ func _build_armor_column() -> Control:
 	column.add_child(_operator)
 	_armor_stats = LoadoutStatStrip.new()
 	column.add_child(_armor_stats)
+	if not _shop_enabled:
+		_build_armor_locker(column)
+	return column
+
+
+func _build_armor_locker(column: VBoxContainer) -> void:
 	var labels: Dictionary = {&"": "ALL", &"shield": "SHIELD", &"vest": "VEST", &"boots": "BOOTS"}
 	column.add_child(_build_filter_row("ARMOR", ARMOR_FILTERS, labels, _armor_tabs, _set_armor_filter))
 	var panel: Dictionary = _build_inventory_panel(ARMOR_GRID_COLUMNS, &"armor")
 	_armor_scroll = panel["scroll"]
 	_armor_grid = panel["grid"]
 	column.add_child(panel["panel"])
-	return column
 
 
 func _build_filter_row(title: String, filters: Array[StringName], labels: Dictionary, store: Dictionary, callback: Callable) -> HBoxContainer:
@@ -311,7 +386,10 @@ func _build_filter_row(title: String, filters: Array[StringName], labels: Dictio
 
 func _build_inventory_panel(columns: int, kind: StringName) -> Dictionary:
 	var panel: PanelContainer = PanelContainer.new()
-	panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	if _shop_enabled:
+		panel.custom_minimum_size = Vector2(0.0, LOCKER_HEIGHT)
+	else:
+		panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var style: StyleBoxFlat = LoadoutStyle.well()
 	style.content_margin_left = 6.0
 	style.content_margin_right = 4.0
@@ -323,7 +401,7 @@ func _build_inventory_panel(columns: int, kind: StringName) -> Dictionary:
 	drop.page = self
 	drop.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	panel.add_child(drop)
-	var empty_label: Label = LoadoutStyle.label("Empty", UiStyle.FONT_BODY, 13, LoadoutStyle.TEXT_MUTED)
+	var empty_label: Label = LoadoutStyle.label("No gear owned" if _shop_enabled else "Empty", UiStyle.FONT_BODY, 13, LoadoutStyle.TEXT_MUTED)
 	empty_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	empty_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	empty_label.grow_vertical = Control.GROW_DIRECTION_BOTH
@@ -362,38 +440,38 @@ func _style_scrollbar(bar: VScrollBar) -> void:
 	bar.custom_minimum_size = Vector2(6.0, 0.0)
 
 
-func _build_shop_panel() -> Control:
-	var panel: PanelContainer = PanelContainer.new()
-	panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var style: StyleBoxFlat = LoadoutStyle.well()
-	style.content_margin_left = 12.0
-	style.content_margin_right = 12.0
-	style.content_margin_top = 10.0
-	style.content_margin_bottom = 10.0
-	panel.add_theme_stylebox_override("panel", style)
-	var column: VBoxContainer = VBoxContainer.new()
+## The six offers side by side, weapon parts under the gun and armor under the operator, with the button that
+## swaps them all for new ones.
+func _build_shop_shelf() -> Control:
+	var column: VBoxContainer = _column(0.0)
+	var header: HBoxContainer = _row()
+	header.custom_minimum_size = Vector2(0.0, 26.0)
 	column.add_theme_constant_override("separation", 6)
-	panel.add_child(column)
-	var header: HBoxContainer = HBoxContainer.new()
-	header.add_theme_constant_override("separation", 10)
 	column.add_child(header)
-	var title: Control = LoadoutStyle.eyebrow("SHOP", 22.0)
+	var title: Control = LoadoutStyle.eyebrow("SHOP", 26.0)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(title)
-	_coin_label = Label.new()
-	UiStyle.style_label(_coin_label, UiStyle.FONT_DISPLAY, 16, WeaponArt.GOLD)
-	header.add_child(_coin_label)
-	var offers: GridContainer = GridContainer.new()
-	offers.columns = 3
-	offers.add_theme_constant_override("h_separation", 7)
-	offers.add_theme_constant_override("v_separation", 7)
-	offers.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	column.add_child(offers)
+	_restock_button = Button.new()
+	_restock_button.custom_minimum_size = Vector2(132.0, 26.0)
+	LoadoutStyle.slim_button(_restock_button, false, 13)
+	_restock_button.pressed.connect(_on_restock_pressed)
+	header.add_child(_restock_button)
+	var cards: HBoxContainer = _row()
+	cards.add_theme_constant_override("separation", 8)
+	column.add_child(cards)
 	for index in [0, 2, 4, 1, 3, 5]:
-		var tile: LoadoutRewardTile = _make_reward_tile(RoundRewardInventory.SOURCE_OFFER, index)
-		offers.add_child(tile)
-		_offer_tiles.append(tile)
-	_saved_caption = LoadoutStyle.caption("SAVED", LoadoutStyle.TEXT_MUTED, 10)
+		var card: LoadoutShopCard = LoadoutShopCard.new()
+		_connect_reward_tile(card, RoundRewardInventory.SOURCE_OFFER, index)
+		cards.add_child(card)
+		_offer_tiles.append(card)
+	return column
+
+
+## Under the shelf's middle: saved blueprints (once researched) over the sell zone.
+func _build_sell_column() -> Control:
+	var column: VBoxContainer = _column(CENTER_COLUMN_WIDTH)
+	_saved_caption = LoadoutStyle.caption("SAVED", LoadoutStyle.TEXT_SECONDARY, LoadoutStyle.EYEBROW_SIZE)
+	_saved_caption.custom_minimum_size = Vector2(0.0, 14.0)
 	column.add_child(_saved_caption)
 	var saved_row: HBoxContainer = HBoxContainer.new()
 	_saved_row = saved_row
@@ -405,19 +483,25 @@ func _build_shop_panel() -> Control:
 		_saved_tiles.append(saved)
 	# Sell zone: parts and armor always, blueprints once Recycling is researched.
 	_recycler = LoadoutRecycler.new()
+	_recycler.custom_minimum_size = Vector2(0.0, 28.0)
+	_recycler.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_recycler.sold.connect(_on_item_sold)
 	column.add_child(_recycler)
-	return panel
+	return column
 
 
 func _make_reward_tile(kind: StringName, index: int) -> LoadoutRewardTile:
 	var tile: LoadoutRewardTile = LoadoutRewardTile.new()
+	_connect_reward_tile(tile, kind, index)
+	return tile
+
+
+func _connect_reward_tile(tile: LoadoutRewardTile, kind: StringName, index: int) -> void:
 	tile.source_kind = kind
 	tile.source_index = index
 	tile.inspected.connect(_on_reward_inspected)
 	tile.reward_claimed.connect(_on_reward_claimed)
 	tile.reward_moved.connect(_on_reward_moved)
-	return tile
 
 
 ## The shared prompt bar, as on the other between-rounds pages.
@@ -425,12 +509,15 @@ func _build_tips_panel() -> Control:
 	_prompt_bar = UiPromptBar.new()
 	_prompt_bar.compact = true
 	_prompt_bar.size_flags_vertical = Control.SIZE_SHRINK_END
-	_prompt_bar.set_prompts([["LMB", "Install"], ["RMB", "Remove"], ["DRAG", "Move"]])
+	_update_prompts()
 	return _prompt_bar
 
 
 ## Pads need a cursor on the page; mouse players get none, so no tile looks hovered when nothing is.
 func focus_default() -> void:
+	if _shop_enabled and not _dealt and is_visible_in_tree():
+		_dealt = true
+		_deal_offers(0.12)
 	if InputDevice.using_gamepad:
 		_focus_first_tile()
 
@@ -478,6 +565,7 @@ func _refresh_weapon(animate: bool) -> void:
 		_weapon_bay.set_equipped(equipped, animate)
 	_operator.set_weapon(WeaponArt.config_from_equipped(equipped), animate)
 	_fill_weapon_grid()
+	_refresh_card_effects()
 	_update_weapon_stats(animate)
 	_last_weapon_equipped = equipped
 	if not _inspecting and _inspector != null:
@@ -490,6 +578,7 @@ func _refresh_armor(animate: bool) -> void:
 		equipped[category] = ArmorInventory.get_equipped_item(category)
 	_operator.set_armor(equipped, animate)
 	_fill_armor_grid()
+	_refresh_card_effects()
 	_update_armor_stats(animate)
 	_last_armor_equipped = equipped
 	if not _inspecting and _inspector != null:
@@ -582,7 +671,7 @@ func _fill_armor_grid() -> void:
 
 ## Reuses tile nodes so hover state and focus survive refreshes; pads with empty cells to whole rows.
 func _fill_grid(grid: GridContainer, pool: Array[LoadoutItemTile], items: Array, columns: int, apply: Callable) -> void:
-	var rows: int = maxi(MIN_GRID_ROWS, ceili(float(items.size()) / float(columns)))
+	var rows: int = maxi(_grid_rows, ceili(float(items.size()) / float(columns)))
 	var count: int = rows * columns
 	while pool.size() < count:
 		var tile: LoadoutItemTile = LoadoutItemTile.new()
@@ -612,12 +701,38 @@ func _refresh_shop() -> void:
 	for tile in _saved_tiles:
 		tile.visible = tile.source_index < saved_count
 		tile.setup_reward(RoundRewardInventory.SOURCE_SAVED, tile.source_index, RoundRewardInventory.get_saved_reward(tile.source_index))
+	_refresh_card_effects()
 	_refresh_coins()
 
 
+## What each offer would change on the build worn right now, printed on its card.
+func _refresh_card_effects() -> void:
+	for tile in _offer_tiles:
+		var card: LoadoutShopCard = tile as LoadoutShopCard
+		var rows: Array = []
+		var tag: String = ""
+		if card.item is WeaponExtensionItem:
+			var current: Dictionary = _get_current_weapon_modifiers()
+			var preview: Dictionary = _build_weapon_preview_modifiers(card.item, current)
+			rows = _stat_rows(_ordered_changed_keys(current, preview, WEAPON_STAT_PRIORITY), current, preview, true)
+			if ExtensionInventory.has_merge_partner_for_local(card.item):
+				tag = "MERGE READY"
+		elif card.item is ArmorItemData:
+			var worn: Dictionary = ArmorInventory.get_scaled_attributes()
+			var after: Dictionary = _build_armor_preview_modifiers(card.item, worn)
+			rows = _stat_rows(_ordered_changed_keys(worn, after, ARMOR_STAT_PRIORITY), worn, after, false)
+			if ArmorInventory.has_merge_partner_for_local(card.item):
+				tag = "MERGE READY"
+		if tag == "" and card.item != null and _installed_in_slot_of(card.item) == null:
+			tag = "EMPTY SLOT"
+		card.set_effects(rows, tag)
+
+
 func _refresh_coins() -> void:
-	if _coin_label != null:
-		_coin_label.text = "%d" % OnlineMatch.get_local_coin_balance()
+	if _restock_button != null:
+		var cost: int = RoundRewardInventory.get_restock_cost()
+		_restock_button.text = "RESTOCK  ·  %d" % cost
+		_restock_button.disabled = OnlineMatch.get_local_coin_balance() < cost or RoundRewardInventory.offers.is_empty()
 	for tile in _offer_tiles:
 		tile.refresh_affordability()
 	for tile in _saved_tiles:
@@ -1084,6 +1199,101 @@ func unequip_from_inventory_drop(payload: Dictionary) -> void:
 
 
 # --- Shop ------------------------------------------------------------------------------------------------
+
+func _deal_offers(delay: float) -> void:
+	for index in range(_offer_tiles.size()):
+		(_offer_tiles[index] as LoadoutShopCard).deal(delay + 0.05 * float(index))
+
+
+func _on_restock_pressed() -> void:
+	if not RoundRewardInventory.restock():
+		AudioDirector.play(&"shop_denied")
+		return
+	AudioDirector.play(&"coins")
+	_deal_offers(0.0)
+
+
+## The pad has no drag, and a mouse player may prefer a key: merge and sell work on the part under the cursor.
+func _unhandled_input(event: InputEvent) -> void:
+	if not is_visible_in_tree() or is_modal_open() or _dragging():
+		return
+	var key: InputEventKey = event as InputEventKey
+	var pad: InputEventJoypadButton = event as InputEventJoypadButton
+	var merge: bool = (key != null and key.pressed and not key.echo and key.keycode == MERGE_KEY) or (pad != null and pad.pressed and pad.button_index == JOY_BUTTON_X)
+	var sell: bool = _shop_enabled and ((key != null and key.pressed and not key.echo and key.keycode == SELL_KEY) or (pad != null and pad.pressed and pad.button_index == JOY_BUTTON_Y))
+	if not merge and not sell:
+		return
+	var tile: LoadoutItemTile = _tile_under_cursor()
+	if tile == null or tile is LoadoutRewardTile:
+		return
+	get_viewport().set_input_as_handled()
+	if merge:
+		var twin: Variant = _twin_of(tile.item)
+		if twin != null:
+			_on_merge_requested(tile.item, twin)
+	else:
+		_press_sell(tile.item)
+
+
+func _tile_under_cursor() -> LoadoutItemTile:
+	var control: Control = get_viewport().gui_get_focus_owner() if InputDevice.using_gamepad else get_viewport().gui_get_hovered_control()
+	var tile: LoadoutItemTile = control as LoadoutItemTile
+	return tile if tile != null and tile.item != null and is_ancestor_of(tile) else null
+
+
+## The other copy a part can merge with: the installed one first, so the result stays installed.
+func _twin_of(item: Variant) -> Variant:
+	if _merged_preview(item, _installed_in_slot_of(item)) != null:
+		return _installed_in_slot_of(item)
+	var owned: Array = []
+	owned.append_array(_sorted_extensions() if item is WeaponExtensionItem else _sorted_armor())
+	for candidate in owned:
+		if candidate != item and _merged_preview(item, candidate) != null:
+			return candidate
+	return null
+
+
+## Selling is for good, so it takes a second press on the same part.
+func _press_sell(item: Variant) -> void:
+	if RoundRewardInventory.sell_value(item) <= 0:
+		return
+	if item != _sell_armed:
+		_sell_armed = item
+		_sell_timer = SELL_CONFIRM_SECONDS
+		AudioDirector.play(&"ui_toggle", -4.0)
+		_update_prompts()
+		return
+	_sell_armed = null
+	var title: String = "%s sold" % str(LoadoutStyle.item_info(item).get("name", ""))
+	var refund: int = RoundRewardInventory.sell_item(item)
+	if refund > 0:
+		_on_item_sold(refund, title)
+
+
+## The keys under the details: what they do to the part in view, with the coins it costs or brings.
+func _update_prompts() -> void:
+	if _prompt_bar == null:
+		return
+	var pad: bool = InputDevice.using_gamepad
+	if not _shop_enabled:
+		_prompt_bar.set_prompts([["LMB", "Install"], ["RMB", "Remove"], ["DRAG", "Move"]])
+		return
+	var tile: LoadoutItemTile = _tile_under_cursor()
+	var click: String = "A" if pad else "LMB"
+	if _sell_armed != null:
+		_prompt_bar.set_prompts([["Y" if pad else "X", "CONFIRM SELL  ·  %d" % RoundRewardInventory.sell_value(_sell_armed)]])
+	elif tile is LoadoutRewardTile:
+		_prompt_bar.set_prompts([[click, "Buy  %d" % tile.price]] if pad else [[click, "Buy  %d" % tile.price], ["DRAG", "Equip"]])
+	elif tile != null:
+		var prompts: Array = [[click, "Remove" if tile.equipped else "Equip"]]
+		var twin: Variant = _twin_of(tile.item)
+		if twin != null:
+			prompts.append(["X" if pad else "M", "Merge  %d" % _merge_cost(tile.item, twin)])
+		prompts.append(["Y" if pad else "X", "Sell  %d" % RoundRewardInventory.sell_value(tile.item)])
+		_prompt_bar.set_prompts(prompts)
+	else:
+		_prompt_bar.set_prompts([[click, "Equip"]] if pad else [[click, "Equip"], ["DRAG", "Move"]])
+
 
 func _on_reward_claimed(source_kind: StringName, source_index: int) -> void:
 	var price: int = RoundRewardInventory.get_reward_price(source_kind, source_index)

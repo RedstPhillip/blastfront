@@ -225,7 +225,7 @@ func _draw() -> void:
 	# What the upgrade changes on the weapon / operator, in the inspector's words: first the perk the new
 	# mark unlocks (weapon parts), then the stat changes.
 	var rows_alpha: float = content_alpha * (1.0 - fuse)
-	var row_y: float = center.y + 54.0 + lift
+	var row_y: float = center.y + 48.0 + lift
 	var unlocked: String = _unlocked_perk()
 	if unlocked != "":
 		var tag: String = "NEW  MK %s" % LoadoutStyle.roman(int(info.get("mark", 1)))
@@ -234,7 +234,7 @@ func _draw() -> void:
 		draw_string(UiStyle.FONT_BOLD, Vector2(center.x - 150.0, row_y), tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, accent)
 		draw_string(UiStyle.FONT_BODY, Vector2(center.x - 150.0 + tag_width + 10.0, row_y), unlocked, HORIZONTAL_ALIGNMENT_LEFT,
 			300.0 - tag_width - 10.0, 13, accent)
-		row_y += 24.0
+		row_y += 22.0
 	for row in _rows:
 		var entry: Dictionary = row
 		var name_color: Color = entry.get("name_color", LoadoutStyle.TEXT_SECONDARY)
@@ -243,7 +243,7 @@ func _draw() -> void:
 			LoadoutStyle.with_alpha(name_color, name_color.a * rows_alpha))
 		draw_string(UiStyle.FONT_BOLD, Vector2(center.x + 20.0, row_y), str(entry.get("value", "")), HORIZONTAL_ALIGNMENT_RIGHT, 130.0, 13,
 			LoadoutStyle.with_alpha(value_color, value_color.a * rows_alpha))
-		row_y += 20.0
+		row_y += 18.0
 
 	# Footer: price and what is left, then the buttons (children, laid out on the right).
 	var footer_alpha: float = content_alpha * (1.0 - fuse)

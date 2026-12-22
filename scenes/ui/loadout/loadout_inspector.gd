@@ -9,12 +9,16 @@ const ROW_COUNT: int = 6
 ## Fixed heights of the description and of the mark perks under it (three wrapped lines of 11 px).
 const DESCRIPTION_HEIGHT: float = 34.0
 const TRAITS_HEIGHT: float = 46.0
+const COMPACT_PREVIEW: Vector2 = Vector2(80.0, 64.0)
 const COLUMN_SEPARATION: float = 6.0
 ## Widest a row's name may get before it trims, leaving the value at least the rest of the row.
 const NAME_MAX_WIDTH: float = 140.0
 
 var preview_height: float = 112.0
 var row_count: int = ROW_COUNT
+## The intermission's short form: the picture beside the name instead of above it, and no hint line (the page
+## shows the keys underneath).
+var compact: bool = false
 
 var _preview: Control = null
 var _armor_icon: ArmorVisualPreview = null
@@ -44,35 +48,49 @@ func _ready() -> void:
 	add_theme_stylebox_override("panel", _panel_style())
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var column: VBoxContainer = VBoxContainer.new()
-	column.add_theme_constant_override("separation", int(COLUMN_SEPARATION))
+	column.add_theme_constant_override("separation", 4 if compact else int(COLUMN_SEPARATION))
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(column)
 
+	var head: BoxContainer = column
+	if compact:
+		head = HBoxContainer.new()
+		head.add_theme_constant_override("separation", 12)
+		head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		column.add_child(head)
 	_preview = Control.new()
 	_preview.custom_minimum_size = Vector2(0.0, preview_height)
 	_preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_preview.clip_contents = true
 	_preview.draw.connect(_draw_preview)
-	column.add_child(_preview)
+	head.add_child(_preview)
 	_armor_icon = ArmorVisualPreview.new()
 	_armor_icon.visible = false
 	_preview.add_child(_armor_icon)
 	_preview.resized.connect(_layout_armor_preview)
 
+	var facts: VBoxContainer = column
+	if compact:
+		_preview.custom_minimum_size = COMPACT_PREVIEW
+		facts = VBoxContainer.new()
+		facts.add_theme_constant_override("separation", 4)
+		facts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		facts.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		head.add_child(facts)
 	_subtitle = _label(UiStyle.FONT_BOLD, 10, LoadoutStyle.TEXT_MUTED)
-	column.add_child(_subtitle)
-	_title = _label(UiStyle.FONT_DISPLAY, 19, LoadoutStyle.TEXT)
+	facts.add_child(_subtitle)
+	_title = _label(UiStyle.FONT_DISPLAY, 16 if compact else 19, LoadoutStyle.TEXT)
 	_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_title.custom_minimum_size = Vector2(10.0, 24.0)
-	column.add_child(_title)
+	facts.add_child(_title)
 	_grade = _label(UiStyle.FONT_BOLD, 10, LoadoutStyle.TEXT_SECONDARY)
 	_grade.custom_minimum_size = Vector2(10.0, 14.0)
-	column.add_child(_grade)
+	facts.add_child(_grade)
 	_condition_track = Control.new()
 	_condition_track.custom_minimum_size = Vector2(0.0, 3.0)
 	_condition_track.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_condition_track.draw.connect(_draw_condition)
-	column.add_child(_condition_track)
+	facts.add_child(_condition_track)
 	_description = _label(UiStyle.FONT_BODY, 13, LoadoutStyle.TEXT_SECONDARY)
 	_description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_description.custom_minimum_size = Vector2(10.0, DESCRIPTION_HEIGHT)
@@ -102,7 +120,7 @@ func _ready() -> void:
 	_rows_box = rows
 	for index in range(row_count):
 		var row: HBoxContainer = HBoxContainer.new()
-		row.custom_minimum_size = Vector2(0.0, 21.0)
+		row.custom_minimum_size = Vector2(0.0, 18.0 if compact else 21.0)
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		# The name keeps its natural width (capped in _set_rows); the value takes the rest and trims.
 		var name_label: Label = _label(UiStyle.FONT_BODY, 13, LoadoutStyle.TEXT_SECONDARY)
@@ -119,6 +137,7 @@ func _ready() -> void:
 	column.add_child(spacer)
 	_hint = _label(UiStyle.FONT_BOLD, 10, LoadoutStyle.TEXT_MUTED)
 	_hint.custom_minimum_size = Vector2(10.0, 14.0)
+	_hint.visible = not compact
 	column.add_child(_hint)
 	set_process(false)
 
@@ -280,7 +299,9 @@ func _set_rows(caption: String, rows: Array) -> void:
 
 
 func _set_grade(mark: int, condition: float, grade_name: String, color: Color) -> void:
-	_grade.text = "MK %s   ·   %s   ·   %d%%" % [LoadoutStyle.roman(mark), grade_name.to_upper(), int(roundf(condition))]
+	_grade.text = "%s   ·   %d%%" % [grade_name.to_upper(), int(roundf(condition))]
+	if not compact:
+		_grade.text = "MK %s   ·   %s" % [LoadoutStyle.roman(mark), _grade.text]
 	_grade.add_theme_color_override("font_color", color)
 	var wear: Color = LoadoutStyle.wear_color(condition / 100.0)
 	_set_condition(condition, Color(wear.r, wear.g, wear.b, maxf(wear.a, 0.55)))
@@ -311,7 +332,7 @@ func _set_preview(kind: StringName, id: StringName, mark: int, config: Dictionar
 
 
 func _layout_armor_preview() -> void:
-	var box: float = minf(_preview.size.y - 28.0, 140.0)
+	var box: float = minf(_preview.size.y - (12.0 if compact else 28.0), 140.0)
 	_armor_icon.size = Vector2(box, box)
 	_armor_icon.position = Vector2((_preview.size.x - box) * 0.5, (_preview.size.y - box) * 0.5)
 
@@ -322,9 +343,12 @@ func _draw_preview() -> void:
 	LoadoutStyle.draw_glow(_preview, rect.get_center(), rect.size * Vector2(0.42, 0.55), Color(1, 1, 1, 0.06))
 	var ease: float = 1.0 - pow(1.0 - _reveal, 3.0)
 	var lift: Vector2 = Vector2(0.0, (1.0 - ease) * 6.0)
+	var icon: Rect2 = Rect2(rect.position + Vector2(rect.size.x * 0.22, 12.0) + lift, Vector2(rect.size.x * 0.56, rect.size.y - 24.0))
+	if compact:
+		icon = Rect2(rect.position + Vector2(7.0, 7.0) + lift, rect.size - Vector2(14.0, 14.0))
 	match _kind:
 		&"extension":
-			WeaponArt.draw_part_icon(_preview, Rect2(rect.position + Vector2(rect.size.x * 0.22, 12.0) + lift, Vector2(rect.size.x * 0.56, rect.size.y - 24.0)), _id, {
+			WeaponArt.draw_part_icon(_preview, icon, _id, {
 				"accent": LoadoutStyle.local_accent(), "max_scale": 3.4, "alpha": ease,
 			})
 		&"weapon":

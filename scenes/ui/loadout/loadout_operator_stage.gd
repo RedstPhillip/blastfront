@@ -217,18 +217,7 @@ func _draw() -> void:
 		PackedColorArray([Color(1, 1, 1, 0.05), Color(1, 1, 1, 0.05), Color(1, 1, 1, 0.0), Color(1, 1, 1, 0.0)])
 	)
 	LoadoutStyle.draw_glow(self, pedestal + Vector2(0.0, -70.0), Vector2(140.0, 105.0), Color(1.0, 0.97, 0.9, 0.05))
-	LoadoutStyle.draw_glow(self, pedestal + Vector2(0.0, 12.0), Vector2(118.0, 15.0), Color(0.0, 0.0, 0.0, 0.6))
-	var lip: PackedVector2Array = PackedVector2Array()
-	for index in range(21):
-		var angle: float = PI * float(index) / 20.0
-		lip.append(pedestal + Vector2(cos(angle) * 88.0, sin(angle) * 14.0 + 7.0))
-	for index in range(20, -1, -1):
-		var angle: float = PI * float(index) / 20.0
-		lip.append(pedestal + Vector2(cos(angle) * 88.0, sin(angle) * 14.0))
-	draw_colored_polygon(lip, Color(0.06, 0.065, 0.075, 1.0))
-	draw_colored_polygon(_ellipse(pedestal, Vector2(88.0, 14.0), 40), Color(0.135, 0.135, 0.128, 1.0))
-	draw_colored_polygon(_ellipse(pedestal, Vector2(66.0, 10.0), 36), Color(0.11, 0.11, 0.104, 1.0))
-	draw_polyline(_ellipse_arc(pedestal, Vector2(88.0, 14.0), PI * 0.04, PI * 0.96, 30), Color(1.0, 1.0, 1.0, 0.16), 1.0, true)
+	LoadoutStyle.draw_pedestal(self, pedestal)
 
 
 func _draw_overlay() -> void:
@@ -252,15 +241,3 @@ func _draw_overlay() -> void:
 		var p: Vector2 = spark["p"]
 		var c: Color = spark["c"]
 		_overlay.draw_circle(p, 1.4 * life + 0.4, Color(c.r, c.g, c.b, life), true, -1.0, true)
-
-
-func _ellipse(center: Vector2, radius: Vector2, segments: int) -> PackedVector2Array:
-	return _ellipse_arc(center, radius, 0.0, TAU, segments)
-
-
-func _ellipse_arc(center: Vector2, radius: Vector2, from: float, to: float, segments: int) -> PackedVector2Array:
-	var points: PackedVector2Array = PackedVector2Array()
-	for index in range(segments + 1):
-		var angle: float = lerpf(from, to, float(index) / float(segments))
-		points.append(center + Vector2(cos(angle) * radius.x, sin(angle) * radius.y))
-	return points

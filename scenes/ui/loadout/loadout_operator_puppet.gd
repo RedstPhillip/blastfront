@@ -15,6 +15,10 @@ const ARMOR_OUTLINE: float = 1.5
 const BODY_SHADER: Shader = preload("res://scenes/player/player_body.gdshader")
 
 var facing: float = 1.0
+## Whose fighter this is; 0 is the player at this machine. Set before it enters the tree, like facing.
+var player_slot: int = 0
+## The player's own fighter watches the cursor, the rival watches the player.
+var follows_cursor: bool = true
 
 var _body: Sprite2D = null
 var _face: PlayerFace = null
@@ -42,7 +46,7 @@ var _feet: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO]
 
 
 func _ready() -> void:
-	var color_id: StringName = LoadoutStyle.local_color_id()
+	var color_id: StringName = OnlineMatch.get_player_color_id(player_slot) if player_slot > 0 else LoadoutStyle.local_color_id()
 	_limb_color = GameSettings.player_color_value(color_id)
 	_accent = _limb_color
 	_back_limbs = Node2D.new()
@@ -100,6 +104,12 @@ func set_weapon(config: Dictionary, animate: bool) -> void:
 		_face.set_expression(PlayerFace.Mood.FOCUS, 0.9)
 	_config = config
 	_gun_holder.queue_redraw()
+
+
+## A little hop, for the winner of the set.
+func cheer() -> void:
+	_hop = 1.0
+	_face.set_expression(PlayerFace.Mood.FOCUS, 0.9)
 
 
 func set_armor(category: StringName, item: ArmorItemData, animate: bool) -> void:
@@ -179,7 +189,7 @@ func _update_pose(_delta: float) -> void:
 	_body.scale = Vector2.ONE * BODY_SCALE * Vector2(1.0 + breathe + squash, 1.0 - breathe - squash)
 	_body.position = Vector2(0.0, -sin(_time * 2.2) * 2.0 - hop_height + squash * 26.0)
 	var mouse: Vector2 = get_local_mouse_position() - _body.position
-	_face.look_target = mouse.normalized() * clampf(mouse.length() / 260.0, 0.35, 1.0)
+	_face.look_target = mouse.normalized() * clampf(mouse.length() / 260.0, 0.35, 1.0) if follows_cursor else Vector2(facing * 0.8, 0.05)
 	var raise: float = sin(_check * PI)
 	var aim: Vector2 = Vector2(facing, 0.16 - raise * 0.5 + sin(_time * 1.3) * 0.03).normalized()
 	_hand = aim * 80.0 + Vector2(0.0, 22.0 + _body.position.y * 0.6)

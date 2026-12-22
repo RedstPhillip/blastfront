@@ -112,6 +112,18 @@ static func caption(text: String, color: Color = TEXT_MUTED, size: int = 11) -> 
 	return label(text, UiStyle.FONT_BOLD, size, color)
 
 
+## UiStyle's button for a header row: the same states with slim margins, so it keeps the row's height.
+static func slim_button(button: Button, primary: bool, font_size: int) -> void:
+	UiStyle.style_button(button, primary, font_size)
+	for state in ["normal", "hover", "pressed", "focus", "disabled"]:
+		var style: StyleBoxFlat = button.get_theme_stylebox(state).duplicate() as StyleBoxFlat
+		style.content_margin_top = 2.0
+		style.content_margin_bottom = 2.0
+		style.content_margin_left = 12.0
+		style.content_margin_right = 12.0
+		button.add_theme_stylebox_override(state, style)
+
+
 static func well(radius: int = WELL_RADIUS) -> StyleBoxFlat:
 	return flat(WELL, radius)
 
@@ -224,6 +236,26 @@ static func draw_glow(canvas: CanvasItem, center: Vector2, radius: Vector2, colo
 			PackedVector2Array([center, center + Vector2(cos(a) * radius.x, sin(a) * radius.y), center + Vector2(cos(b) * radius.x, sin(b) * radius.y)]),
 			PackedColorArray([color, edge, edge])
 		)
+
+
+## The round stand a fighter is shown on.
+static func draw_pedestal(canvas: CanvasItem, center: Vector2, scale: float = 1.0) -> void:
+	var radius: Vector2 = Vector2(88.0, 14.0) * scale
+	draw_glow(canvas, center + Vector2(0.0, 12.0 * scale), Vector2(118.0, 15.0) * scale, Color(0.0, 0.0, 0.0, 0.6))
+	var lip: PackedVector2Array = _ellipse_arc(center + Vector2(0.0, 7.0 * scale), radius, 0.0, PI, 20)
+	lip.append_array(_ellipse_arc(center, radius, PI, 0.0, 20))
+	canvas.draw_colored_polygon(lip, Color(0.06, 0.065, 0.075, 1.0))
+	canvas.draw_colored_polygon(_ellipse_arc(center, radius, 0.0, TAU, 40), Color(0.135, 0.135, 0.128, 1.0))
+	canvas.draw_colored_polygon(_ellipse_arc(center, radius * 0.75, 0.0, TAU, 36), Color(0.11, 0.11, 0.104, 1.0))
+	canvas.draw_polyline(_ellipse_arc(center, radius, PI * 0.04, PI * 0.96, 30), Color(1.0, 1.0, 1.0, 0.16), 1.0, true)
+
+
+static func _ellipse_arc(center: Vector2, radius: Vector2, from: float, to: float, segments: int) -> PackedVector2Array:
+	var points: PackedVector2Array = PackedVector2Array()
+	for index in range(segments + 1):
+		var angle: float = lerpf(from, to, float(index) / float(segments))
+		points.append(center + Vector2(cos(angle) * radius.x, sin(angle) * radius.y))
+	return points
 
 
 ## Mark pips as small squares (filled up to the mark).

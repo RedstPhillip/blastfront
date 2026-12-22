@@ -2149,6 +2149,67 @@ func _build_script() -> void:
 			_at(4.7, "call", func(): _loadout_page()._merge_dialog.confirm())
 			_at(5.6, "shot", "merge_done")
 			_at(5.7, "quit")
+		"inter_full":
+			# The intermission as it stands after three sets: builds on both sides, a stocked shop, owned parts with
+			# a twin to merge, coins and earnings. Summary, loadout, a hovered offer, an owned part, a restock.
+			_at(0.3, "call", func():
+				root.get_node("UserSettings").set_value(&"gameplay_bot_phase_shop", true)
+				_main._on_bot_requested(1))
+			_at(1.6, "call", func(): _fill_intermission())
+			_at(2.0, "call", func(): _main.change_scene(_main.get_scene("res://scenes/menus/intermission_menu.tscn")))
+			for i in range(24):
+				_at(2.2 + i * 0.4, "call", func(): root.get_node("InputDevice")._set_gamepad(false))
+			_at(2.9, "shot", "full_summary_reveal")
+			_at(6.0, "shot", "full_summary")
+			_at(6.1, "call", func(): _lo_mouse_to(Vector2(560, 400)))
+			_at(6.4, "shot", "full_summary_hover")
+			_at(6.5, "call", func(): _lo_mouse_to(Vector2(640, 700)))
+			_at(6.6, "call", func(): _main.get_node("SceneRoot").get_child(-1).call("_set_page", -1))
+			_at(6.85, "shot", "full_loadout_deal")
+			_at(8.2, "shot", "full_loadout")
+			_at(8.3, "call", func(): _lo_mouse_to(_offer_center()))
+			_at(8.7, "shot", "full_loadout_offer")
+			_at(8.8, "call", func(): _lo_mouse_to_tile("sniper_barrel_mk1", Vector2.ZERO))
+			_at(9.2, "shot", "full_loadout_owned")
+			_at(9.3, "call", func(): _press_key(KEY_X))
+			_at(9.5, "shot", "full_loadout_sell")
+			_at(9.6, "call", func(): _sell_log("armed"); _press_key(KEY_X))
+			_at(9.8, "call", func(): _sell_log("sold"))
+			_at(9.9, "call", func(): _lo_mouse_to_tile("shotgun_mk1", Vector2.ZERO))
+			_at(10.1, "call", func(): _press_key(KEY_M))
+			_at(10.5, "shot", "full_loadout_merge")
+			_at(10.6, "call", func():
+				var page = _main.get_node("SceneRoot").get_child(-1).get("_loadout_page")
+				print("MERGE BAND open=%s" % page.is_modal_open())
+				page._merge_dialog.confirm())
+			_at(10.8, "call", func(): print("MERGED barrel mark=%d coins=%d" % [root.get_node("ExtensionInventory").get_equipped_item_for_local(&"front").mark, root.get_node("OnlineMatch").get_local_coin_balance()]))
+			_at(10.9, "call", func():
+				var rewards = root.get_node_or_null("RoundRewardInventory")
+				if rewards.has_method("restock"):
+					var before: int = root.get_node("OnlineMatch").get_local_coin_balance()
+					_main.get_node("SceneRoot").get_child(-1).get("_loadout_page")._on_restock_pressed()
+					print("RESTOCK coins %d -> %d, next %d" % [before, root.get_node("OnlineMatch").get_local_coin_balance(), rewards.get_restock_cost()]))
+			_at(12.0, "shot", "full_loadout_restocked")
+			_at(12.1, "call", func(): _press_key(KEY_R))
+			_at(12.4, "call", func(): print("AFTER READY phase=%s" % root.get_node("OnlineMatch").phase))
+			_at(12.5, "quit")
+		"inter_saved":
+			# The loadout with every blueprint slot researched and two in use.
+			_at(0.3, "call", func():
+				root.get_node("UserSettings").set_value(&"gameplay_bot_phase_shop", true)
+				_main._on_bot_requested(1))
+			_at(1.6, "call", func():
+				_fill_intermission()
+				root.get_node("ResearchManager")._local_marks[&"blueprint_storage"] = 3
+				root.get_node("ResearchManager").research_changed.emit()
+				root.get_node("RoundRewardInventory").move_to_saved(&"offer", 1, 0)
+				root.get_node("RoundRewardInventory").move_to_saved(&"offer", 2, 1))
+			_at(2.0, "call", func(): _main.change_scene(_main.get_scene("res://scenes/menus/intermission_menu.tscn")))
+			_at(2.8, "call", func():
+				root.get_node("InputDevice")._set_gamepad(false)
+				_main.get_node("SceneRoot").get_child(-1).call("_set_page", -1))
+			_at(4.2, "shot", "saved_loadout")
+			_at(4.3, "quit")
 		"hud_build":
 			# The build strips over both player cards, with a part arriving.
 			_at(0.3, "call", func():
@@ -2734,7 +2795,7 @@ var _lo_mouse_pos: Vector2 = Vector2.ZERO
 func _lo_find_tile(id: String) -> Control:
 	for node in _viewport.find_children("*", "LoadoutItemTile", true, false):
 		var tile = node
-		if tile.visible and tile.item != null:
+		if tile.visible and tile.item != null and not "source_kind" in tile:
 			var item_id: String = str(tile.item.get_definition_id()) if tile.item is WeaponExtensionItem else str(tile.item.item_id)
 			if item_id == id:
 				return tile
@@ -3520,6 +3581,44 @@ func _offer_center() -> Vector2:
 			return node.get_global_rect().get_center()
 	print("NO OFFER")
 	return Vector2(640, 360)
+
+
+func _press_key(code: Key) -> void:
+	for down in [true, false]:
+		var event: InputEventKey = InputEventKey.new()
+		event.keycode = code
+		event.physical_keycode = code
+		event.pressed = down
+		_viewport.push_input(event)
+
+
+func _fill_intermission() -> void:
+	var online = root.get_node("OnlineMatch")
+	var extensions = root.get_node("ExtensionInventory")
+	var armor = root.get_node("ArmorInventory")
+	_give_parts(1, "shotgun_mk1:2,fire_rounds_mk1:1")
+	_give_parts(2, "sniper_barrel_mk1:1,laser_scope_mk1:2,freeze_rounds_mk1:3")
+	var pieces: Dictionary = {}
+	for piece in armor.get_reward_definitions():
+		pieces[str(piece.item_id)] = piece
+	for id in ["light_kevlar_vest_mk1", "jump_boots_mk1"]:
+		armor.equip_item(pieces[id].duplicate(true))
+	for id in ["reflective_armor_mk1", "frosty_shield_mk1"]:
+		armor.equip_for_player(2, pieces[id].duplicate(true))
+	for id in ["light_kevlar_vest_mk1", "healing_shield_mk1"]:
+		armor.register_item(pieces[id].duplicate(true))
+	for entry in [["shotgun_mk1", 2], ["sniper_barrel_mk1", 1], ["laser_scope_mk1", 1]]:
+		var item = load("res://scenes/weapons/extensions/weapon_extension_item.gd").create(load("res://scenes/weapons/extensions/%s.tres" % entry[0]), 82.0, entry[1])
+		extensions.add_item_for_player(1, item)
+	online.match_points = {1: 2, 2: 1}
+	online.last_winner_slot = 1
+	online.coin_balances = {1: 47, 2: 12}
+	online.last_set_earnings = {
+		1: {"damage": 268, "damage_coins": 26, "survival_seconds": 74, "survival_coins": 9, "blocked_damage": 45, "block_coins": 4, "first_hit": true, "first_hit_coins": 10, "earned": 49, "base_earned": 49, "interest_bonus": 0, "hits": 11, "best_hit": 62},
+		2: {"damage": 212, "damage_coins": 21, "survival_seconds": 74, "survival_coins": 9, "blocked_damage": 90, "block_coins": 8, "first_hit": false, "first_hit_coins": 0, "earned": 38, "base_earned": 38, "interest_bonus": 0, "hits": 7, "best_hit": 81},
+	}
+	root.get_node("RoundRewardInventory")._rng.seed = 5
+	root.get_node("RoundRewardInventory").prepare_for_round(3)
 
 
 func _sell_log(tag: String) -> void:

@@ -17,6 +17,9 @@ var offers: Array[Dictionary] = []
 var saved_rewards: Array[Dictionary] = []
 
 var _last_round_key: int = -1
+var _restocks: int = 0
+## Offer places whose card was bought (an empty place can also come from saving its blueprint).
+var _sold: Array[int] = []
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 
@@ -33,6 +36,7 @@ func prepare_for_round(round_key: int) -> void:
 	_last_round_key = round_key
 	_apply_round_condition_wear()
 	_sync_saved_slots()
+	_restocks = 0
 	_generate_offers()
 	rewards_changed.emit()
 
@@ -40,9 +44,24 @@ func prepare_for_round(round_key: int) -> void:
 func reset_match() -> void:
 	_last_round_key = -1
 	offers.clear()
+	_sold.clear()
 	saved_rewards.clear()
 	_sync_saved_slots()
 	rewards_changed.emit()
+
+
+func get_restock_cost() -> int:
+	return GameSettings.SHOP_RESTOCK_COST + _restocks * GameSettings.SHOP_RESTOCK_COST_STEP
+
+
+## Pays for six new offers, bought cards included. Each restock in one intermission costs more.
+func restock() -> bool:
+	if offers.is_empty() or not OnlineMatch.try_spend_local_coins(get_restock_cost()):
+		return false
+	_restocks += 1
+	_generate_offers()
+	rewards_changed.emit()
+	return true
 
 
 func get_offer(index: int) -> Dictionary:
@@ -135,8 +154,14 @@ func claim_reward(source_kind: StringName, source_index: int) -> bool:
 	if not claimed:
 		return false
 	_set_reward(source_kind, source_index, {})
+	if source_kind == SOURCE_OFFER:
+		_sold.append(source_index)
 	rewards_changed.emit()
 	return true
+
+
+func is_sold(index: int) -> bool:
+	return _sold.has(index) and get_offer(index).is_empty()
 
 
 func recycle_reward(source_kind: StringName, source_index: int) -> int:
@@ -223,6 +248,7 @@ func generate_offers_for_bot(per_type: int = OFFER_COUNT_PER_TYPE) -> Array[Dict
 
 func _generate_offers() -> void:
 	offers.clear()
+	_sold.clear()
 	var extension_definitions: Array[WeaponExtensionDefinition] = ExtensionInventory.get_reward_definitions()
 	var armor_definitions: Array[ArmorItemData] = ArmorInventory.get_reward_definitions()
 	_shuffle_array(extension_definitions)

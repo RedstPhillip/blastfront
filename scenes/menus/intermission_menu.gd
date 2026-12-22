@@ -1,7 +1,9 @@
 extends Control
 
 ## Between sets: three pages (loadout, summary, research) in one shared frame over the dimmed world, with
-## the page tabs on top. The pages draw no backdrop of their own (see LoadoutStyle).
+## the page tabs on top. Away from the summary the top bar also carries the score, the coins, the clock and a
+## ready button, so nobody has to page back to see how long is left. The pages draw no backdrop of their own
+## (see LoadoutStyle).
 
 @onready var _status_page: SummaryPage = %StatusPage
 @onready var _loadout_page: Control = %LoadoutPage
@@ -9,9 +11,15 @@ extends Control
 
 const TAB_NAMES: Array[String] = ["LOADOUT", "SUMMARY", "RESEARCH"]
 const TOP_INSET: float = 66.0
+const READY_KEY: Key = KEY_R
+const URGENT_SECONDS: int = 5
 
 var _page_index: int = 0
 var _tab_buttons: Array[Button] = []
+## The top bar's score, coins and clock (drawn) and its ready button; hidden on the summary, which has them big.
+var _status_bar: Control = null
+var _ready_button: Button = null
+var _shown_coins: float = 0.0
 
 
 func _ready() -> void:
@@ -20,6 +28,7 @@ func _ready() -> void:
 	completed_sets += int(OnlineMatch.match_points.get(GameSettings.PLAYER_TWO_SLOT, 0))
 	RoundRewardInventory.prepare_for_round(completed_sets)
 	_build_tab_bar()
+	_build_status_bar()
 	_status_page.spend_requested.connect(_set_page.bind(-1))
 	_status_page.set_top_inset(TOP_INSET)
 	if _loadout_page.has_method(&"set_top_inset"):
@@ -79,6 +88,84 @@ func _build_tab_bar() -> void:
 	bar.add_child(_key_hint("E"))
 
 
+func _build_status_bar() -> void:
+	_status_bar = Control.new()
+	_status_bar.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	_status_bar.offset_bottom = 58.0
+	_status_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_status_bar.draw.connect(_draw_status_bar)
+	add_child(_status_bar)
+	_ready_button = Button.new()
+	_ready_button.focus_mode = Control.FOCUS_NONE
+	_ready_button.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	_ready_button.offset_left = -196.0
+	_ready_button.offset_right = -16.0
+	_ready_button.offset_top = 11.0
+	_ready_button.offset_bottom = 47.0
+	LoadoutStyle.slim_button(_ready_button, true, 15)
+	_ready_button.pressed.connect(_ready_up)
+	_status_bar.add_child(_ready_button)
+	_shown_coins = float(OnlineMatch.get_local_coin_balance())
+	OnlineMatch.state_changed.connect(_refresh_status_bar)
+	OnlineMatch.countdown_changed.connect(_on_countdown_changed)
+	_refresh_status_bar()
+
+
+func _ready_up() -> void:
+	if _ready_button.disabled:
+		return
+	OnlineMatch.set_local_intermission_ready(true)
+	AudioDirector.play(&"ui_confirm")
+	_refresh_status_bar()
+
+
+func _on_countdown_changed(_seconds_left: int) -> void:
+	_refresh_status_bar()
+
+
+func _refresh_status_bar() -> void:
+	var local_ready: bool = OnlineMatch.intermission_ready.get(NetworkSession.local_player_slot, false) == true
+	var remote_ready: bool = OnlineMatch.intermission_ready.get(NetworkSession.get_remote_slot(), false) == true
+	_ready_button.disabled = local_ready
+	if local_ready:
+		_ready_button.text = "STARTING" if remote_ready else "WAITING"
+	else:
+		_ready_button.text = "READY UP  ·  %s" % ("START" if InputDevice.using_gamepad else "R")
+	set_process(not is_equal_approx(_shown_coins, float(OnlineMatch.get_local_coin_balance())))
+	_status_bar.queue_redraw()
+
+
+## The coins run to their new amount, so a purchase is felt up here as well.
+func _process(delta: float) -> void:
+	var coins: float = float(OnlineMatch.get_local_coin_balance())
+	_shown_coins = move_toward(_shown_coins, coins, maxf(absf(coins - _shown_coins) * 10.0, 12.0) * delta)
+	_status_bar.queue_redraw()
+	if is_equal_approx(_shown_coins, coins):
+		set_process(false)
+
+
+func _draw_status_bar() -> void:
+	var middle: float = _status_bar.size.y * 0.5
+	var x: float = 16.0
+	for slot in [NetworkSession.local_player_slot, NetworkSession.get_remote_slot()]:
+		var points: String = str(int(OnlineMatch.match_points.get(slot, 0)))
+		_status_bar.draw_rect(Rect2(x, middle - 11.0, 3.0, 22.0), UiStyle.player_color(slot))
+		_status_bar.draw_string(UiStyle.FONT_DISPLAY, Vector2(x + 10.0, middle + 8.0), points, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, LoadoutStyle.TEXT)
+		x += 44.0
+	x += 4.0
+	_status_bar.draw_string(UiStyle.FONT_BOLD, Vector2(x, middle + 5.0), "FIRST TO %d" % GameSettings.ONLINE_MATCH_SET_WINS_TO_WIN, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, LoadoutStyle.TEXT_MUTED)
+	var right: float = _status_bar.size.x - 218.0
+	if not NetworkSession.is_bot_shop_duel():
+		var seconds: int = int(ceil(OnlineMatch.intermission_remaining))
+		var urgent: bool = seconds <= URGENT_SECONDS and seconds > 0
+		_status_bar.draw_string(UiStyle.FONT_DISPLAY, Vector2(right - 44.0, middle + 8.0), str(seconds), HORIZONTAL_ALIGNMENT_RIGHT, 44.0, 22, UiStyle.DANGER.lightened(0.2) if urgent else LoadoutStyle.TEXT)
+		right -= 62.0
+	var coins: String = str(int(roundf(_shown_coins)))
+	var width: float = UiStyle.FONT_DISPLAY.get_string_size(coins, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
+	_status_bar.draw_string(UiStyle.FONT_DISPLAY, Vector2(right - width, middle + 8.0), coins, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, LoadoutStyle.COIN)
+	LoadoutStyle.draw_coin(_status_bar, Vector2(right - width - 14.0, middle), 7.5)
+
+
 func _key_hint(text: String) -> Control:
 	var chip: Control = Control.new()
 	chip.custom_minimum_size = Vector2(26.0, 40.0)
@@ -102,6 +189,9 @@ func _input(event: InputEvent) -> void:
 	elif _is_tab_event(event, KEY_E, JOY_BUTTON_RIGHT_SHOULDER):
 		_set_page(_page_index + 1)
 		get_viewport().set_input_as_handled()
+	elif _page_index != 0 and _is_tab_event(event, READY_KEY, JOY_BUTTON_START):
+		_ready_up()
+		get_viewport().set_input_as_handled()
 
 
 func _is_tab_event(event: InputEvent, key: Key, button: JoyButton) -> bool:
@@ -117,6 +207,7 @@ func _set_page(next_page: int) -> void:
 	_page_index = clampi(next_page, -1, 1)
 	_loadout_page.visible = _page_index == -1
 	_status_page.visible = _page_index == 0
+	_status_bar.visible = _page_index != 0
 	_research_page.visible = _page_index == 1
 	for index in range(_tab_buttons.size()):
 		_tab_buttons[index].set_pressed_no_signal(index - 1 == _page_index)
@@ -140,6 +231,7 @@ func _focus_page() -> void:
 
 
 func _on_device_changed(using_gamepad: bool) -> void:
+	_refresh_status_bar()
 	if using_gamepad and get_viewport().gui_get_focus_owner() == null:
 		_focus_page()
 

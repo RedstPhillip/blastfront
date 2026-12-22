@@ -8,6 +8,10 @@ signal state_changed
 signal phase_changed(phase: StringName)
 signal countdown_changed(seconds_left: int)
 
+## Damage below this is a burn's tick, not a hit; damage within the window of the last one is the same hit.
+const HIT_MIN_DAMAGE: int = 4
+const HIT_WINDOW_MSEC: int = 90
+
 var phase: StringName = GameSettings.MATCH_PHASE_LOCKER
 var player_colors: Dictionary = GameSettings.default_player_colors()
 var locker_ready: Dictionary = GameSettings.default_ready_state()
@@ -207,12 +211,27 @@ func record_damage(source_slot: int, target_slot: int, amount: int) -> void:
 
 	var stats: Dictionary = _get_current_stats(source_slot)
 	stats["damage"] = int(stats["damage"]) + amount
+	_record_hit(stats, amount)
 	var was_first_hit: bool = not _first_hit_recorded
 	if not _first_hit_recorded:
 		_first_hit_recorded = true
 		stats["first_hit"] = true
 	_current_set_stats[source_slot] = stats
 	ResearchQuestManager.record_damage(source_slot, target_slot, amount, was_first_hit)
+
+
+## Pellets landing together are one hit; a burn's small ticks are none.
+func _record_hit(stats: Dictionary, amount: int) -> void:
+	if amount < HIT_MIN_DAMAGE:
+		return
+	var now: int = Time.get_ticks_msec()
+	if now - int(stats["last_hit_msec"]) <= HIT_WINDOW_MSEC:
+		stats["burst"] = int(stats["burst"]) + amount
+	else:
+		stats["hits"] = int(stats["hits"]) + 1
+		stats["burst"] = amount
+	stats["last_hit_msec"] = now
+	stats["best_hit"] = maxi(int(stats["best_hit"]), int(stats["burst"]))
 
 
 func record_block(blocking_slot: int, blocked_damage: int) -> void:
@@ -531,6 +550,10 @@ func _reset_current_set_stats() -> void:
 	for slot in GameSettings.player_slots():
 		_current_set_stats[slot] = {
 			"damage": 0,
+			"hits": 0,
+			"best_hit": 0,
+			"burst": 0,
+			"last_hit_msec": -HIT_WINDOW_MSEC - 1,
 			"survival_seconds": 0.0,
 			"blocked_damage": 0,
 			"first_hit": false,
@@ -580,6 +603,8 @@ func _award_set_coins() -> void:
 			"block_coins": block_coins,
 			"first_hit": first_hit,
 			"first_hit_coins": first_hit_coins,
+			"hits": int(stats["hits"]),
+			"best_hit": int(stats["best_hit"]),
 			"earned": earned,
 			"base_earned": base_earned,
 			"interest_bonus": interest_bonus,
