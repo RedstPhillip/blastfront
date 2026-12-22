@@ -20,6 +20,8 @@ const PLAYER_SCENE: PackedScene = preload("res://scenes/player/player.tscn")
 var _local_player: Player = null
 var _offline_score: Dictionary = GameSettings.default_score()
 var _offline_match_over: bool = false
+## The first knockout decides a round: one that follows before the respawn scores nothing.
+var _round_decided: bool = false
 var _camera_bounds: Rect2 = GameSettings.DEFAULT_MAP_BOUNDS
 var _dummy_players: Array[Player] = []
 var _training_dummy_respawning: Dictionary = {}
@@ -138,6 +140,9 @@ func _update_camera_targets() -> void:
 		look = Vector2.ZERO
 	elif _kill_focus_timer > 0.0:
 		var weight: float = clampf(_kill_focus_timer / 0.4, 0.0, 1.0) * 0.6
+		var fallen: FighterWreck = _get_fallen_body()
+		if fallen != null:
+			_kill_focus_position = fallen.global_position
 		focus = focus.lerp(_kill_focus_position, weight)
 		zoom_value *= 1.0 + 0.22 * weight
 		look = Vector2.ZERO
@@ -268,7 +273,7 @@ func _on_player_died_for_camera(player: Player) -> void:
 		_kill_focus_position = player.global_position
 		_kill_focus_timer = 1.1
 	if not NetworkSession.is_steam_match_active():
-		GameJuice.slow_motion(0.22, 0.55, 0.45)
+		GameJuice.slow_motion(0.3, 0.45, 0.35)
 		var screen_fx: ScreenFx = get_node_or_null("ScreenFx") as ScreenFx
 		if screen_fx != null:
 			screen_fx.set_desaturate(0.55)
@@ -629,7 +634,14 @@ func get_projectiles_root() -> Node2D:
 	return _projectiles
 
 
+## The last round's knocked-out body and whatever still smokes or sparks does not belong in the next one.
+func _clear_transient_fx() -> void:
+	for effect in get_tree().get_nodes_in_group(GameJuice.TRANSIENT_FX_GROUP):
+		effect.queue_free()
+
+
 func respawn_players() -> void:
+	_clear_transient_fx()
 	if _kill_cam != null:
 		_kill_cam.on_round_reset()
 	_set_spawn_positions()
@@ -750,7 +762,7 @@ func _update_duel_zoom() -> void:
 	var board: float = _board_fit_zoom()
 	if _duel_zoom <= 0.0:
 		_duel_zoom = board
-	var rival: Player = _get_camera_rival()
+	var rival: Node2D = _get_camera_rival()
 	var wanted: float = board
 	if rival != null:
 		var gap: Vector2 = (rival.global_position - _local_player.global_position).abs()
@@ -771,13 +783,14 @@ func _duel_closeness() -> float:
 
 ## Between the fighters, leaning towards the player's own.
 func _duel_center() -> Vector2:
-	var rival: Player = _get_camera_rival()
+	var rival: Node2D = _get_camera_rival()
 	if rival == null:
 		return _local_player.global_position if _local_player != null else Vector2(_get_map_center_x(), GameSettings.CAMERA_Y)
 	return _local_player.global_position.lerp(rival.global_position, 0.44) + Vector2(0.0, GameSettings.CAMERA_DUEL_LIFT)
 
 
-func _get_camera_rival() -> Player:
+## The fighter the view shares its frame with. Once knocked out, that is the body flying off.
+func _get_camera_rival() -> Node2D:
 	if _local_player == null or not is_instance_valid(_local_player) or _local_player.is_eliminated():
 		return null
 	if NetworkSession.is_training():
@@ -789,7 +802,16 @@ func _get_camera_rival() -> Player:
 				nearest = dummy
 		return nearest
 	var rival: Player = _player_2 if _local_player == _player_1 else _player_1
-	return rival if rival != null and is_instance_valid(rival) and rival.visible and not rival.is_eliminated() else null
+	if rival == null or not is_instance_valid(rival):
+		return null
+	if rival.is_eliminated():
+		return _get_fallen_body()
+	return rival if rival.visible else null
+
+
+func _get_fallen_body() -> FighterWreck:
+	var wreck: FighterWreck = get_tree().get_first_node_in_group(FighterWreck.GROUP) as FighterWreck
+	return wreck if wreck != null and wreck.visible and not wreck.is_queued_for_deletion() else null
 
 
 func _get_camera_look_ahead() -> Vector2:
@@ -851,6 +873,9 @@ func _on_offline_health_depleted(slot: int) -> void:
 		_heal_and_respawn_after_delay()
 		return
 
+	if _round_decided:
+		return
+	_round_decided = true
 	var source_slot: int = GameSettings.PLAYER_TWO_SLOT if slot == GameSettings.PLAYER_ONE_SLOT else GameSettings.PLAYER_ONE_SLOT
 	_offline_score[source_slot] = _offline_score[source_slot] + 1
 	_track_round(source_slot, describe_kill(slot), get_wins_needed() - 1, get_score_for_slot(GameSettings.PLAYER_TWO_SLOT))
@@ -869,6 +894,7 @@ func _on_offline_health_depleted(slot: int) -> void:
 
 
 func _heal_and_respawn() -> void:
+	_round_decided = false
 	_player_1.health_component.heal(_player_1.health_component.max_health)
 	if NetworkSession.is_training():
 		for dummy in _dummy_players:

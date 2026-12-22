@@ -14,6 +14,9 @@ rm -f "$OUT"/frames.mjpeg "$OUT"/audio.*
 if [ -z "$BF_NOSYNC" ]; then
 	[ -d "$REEL/.godot" ] || { mkdir -p "$REEL"; cp -r "$MIRROR/.godot" "$REEL/.godot"; }
 	sync_project_to "$REEL"
+	# New classes and imports are only known to the mirror (import.sh).
+	cp "$MIRROR"/.godot/{global_script_class_cache.cfg,uid_cache.bin} "$REEL/.godot/"
+	cp -ru "$MIRROR/.godot/imported/." "$REEL/.godot/imported/"
 	grep -rlE "Time\.get_ticks_[mu]sec\(\)" "$REEL/scenes" "$REEL/autoload" --include=*.gd | while read -r f; do
 		sed -i -E 's/Time\.get_ticks_usec\(\)/int(Engine.get_process_frames() * 16666.67)/g; s/Time\.get_ticks_msec\(\)/int(Engine.get_process_frames() * 16.66667)/g' "$f"
 	done

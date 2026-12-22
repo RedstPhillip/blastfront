@@ -31,12 +31,13 @@ const PLAYER_SCENE: PackedScene = preload("res://scenes/player/player.tscn")
 ## part starts before it (slow_lead) and its pace, a hold on the winner at the end (real seconds) and how
 ## much real time it may take (0: the banner's, less the live beat and a margin).
 const PROFILES: Dictionary = {
-	Tier.ROUND: {"lead": 1.5, "slow_lead": 0.3, "tail": 0.22, "slow": 0.55, "hold": 0.0, "budget": 0.0},
-	Tier.SET: {"lead": 1.8, "slow_lead": 0.4, "tail": 0.28, "slow": 0.45, "hold": 0.0, "budget": 0.0},
-	Tier.MATCH: {"lead": 2.4, "slow_lead": 0.55, "tail": 0.4, "slow": 0.4, "hold": 0.9, "budget": 3.4},
+	Tier.ROUND: {"lead": 1.2, "slow_lead": 0.22, "tail": 0.42, "slow": 0.55, "hold": 0.0, "budget": 0.0},
+	Tier.SET: {"lead": 1.4, "slow_lead": 0.26, "tail": 0.45, "slow": 0.45, "hold": 0.0, "budget": 0.0},
+	Tier.MATCH: {"lead": 2.4, "slow_lead": 0.5, "tail": 0.7, "slow": 0.42, "hold": 0.9, "budget": 3.9},
 }
-## Real seconds the knockout plays live (hitstop, burst, banner landing) before the replay cuts in.
-const LIVE_BEAT: float = 0.25
+## Real seconds the knockout plays live (hitstop, the body flying off, the banner landing) before the
+## replay cuts in.
+const LIVE_BEAT: float = 0.75
 ## Real seconds left at the banner's end so the replay is over before the next round's respawn.
 const BANNER_MARGIN: float = 0.12
 ## The lead-up may run faster than real time to fit; never faster than this.

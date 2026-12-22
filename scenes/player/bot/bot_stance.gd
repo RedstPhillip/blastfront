@@ -21,6 +21,8 @@ const RULES: Dictionary = {
 	# Time Control: it cannot win a trade while slowed; it backs away and leans on its block.
 	&"slowed": {"block_floor": 0.85, "retreat_within": INF},
 }
+## Closer than this nobody can aim any more: every bot makes room (px).
+const ELBOW_ROOM: float = 130.0
 const SCALE_KEYS: Array[StringName] = [&"distance", &"block", &"dodge", &"dash_dodge"]
 
 var distance: float = 1.0
@@ -29,7 +31,7 @@ var block: float = 1.0
 var block_floor: float = 0.0
 var dodge: float = 1.0
 var dash_dodge: float = 1.0
-var retreat_within: float = 0.0
+var retreat_within: float = ELBOW_ROOM
 ## The conditions behind the numbers, and whether they changed with the last update.
 var active: Array[StringName] = []
 var changed: bool = false
@@ -58,7 +60,7 @@ func update(player: Player, target: Player) -> void:
 	block_floor = 0.0
 	dodge = 1.0
 	dash_dodge = 1.0
-	retreat_within = 0.0
+	retreat_within = ELBOW_ROOM
 	for condition in active:
 		var rule: Dictionary = RULES.get(condition, {})
 		for key in rule.keys():

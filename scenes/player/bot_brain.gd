@@ -56,6 +56,8 @@ const SEARCH_BUDGET_USEC: int = 1200
 ## What a clear shot from a goal point is worth in the search (and, under cover-seeking, what it costs).
 const SOLUTION_BONUS: float = 3.0
 const COVER_BONUS: float = 1.5
+const CROWDING_DISTANCE: float = 260.0
+const CROWDING_PENALTY: float = 4.5
 ## Shortest gap between two goal searches. Replans can be requested every frame (blocked line of fire,
 ## getting stuck); the ranked search finishes in a frame or two, so without this it would rerun constantly.
 const MIN_SEARCH_INTERVAL: float = 0.35
@@ -684,8 +686,10 @@ func _fidget(delta: float, me: Vector2) -> float:
 
 
 ## Whether its condition says back off now (see BotStance.retreat_within): slowed in time, or its guard
-## broken with the target close.
+## broken with the target close, or nothing wrong but the two stand on each other's toes.
 func _wants_to_retreat(me: Vector2) -> bool:
+	if _target != null and _stance.active.is_empty():
+		return me.distance_to(_target.global_position) < _stance.retreat_within
 	return _target != null and absf(_target.global_position.x - me.x) < _stance.retreat_within
 
 
@@ -961,8 +965,8 @@ func _cheap_score(candidate: int, feet: Vector2) -> float:
 	score -= feet.distance_to(point) / 1400.0
 	if point.x < bounds.position.x + 110.0 or point.x > bounds.end.x - 110.0:
 		score -= 0.5
-	if horizontal < 90.0:
-		score -= 0.6
+	# A spot in the target's face is no firing position, however clear the shot from there.
+	score -= CROWDING_PENALTY * clampf(1.0 - point.distance_to(target_center) / CROWDING_DISTANCE, 0.0, 1.0)
 	if candidate == _goal_point:
 		var arrived: bool = _path_index >= _path.size()
 		score += -2.0 if arrived and _blocked_time >= 1.2 else 0.6

@@ -4,7 +4,7 @@ extends Node2D
 ## Procedural eyes for the ball characters. Drawn in body-texture space (512 px ≈ one body) and
 ## scaled with the body sprite so squash and stretch carry over.
 
-enum Mood { NORMAL, HURT, FOCUS, HAPPY, SHOCKED }
+enum Mood { NORMAL, HURT, FOCUS, HAPPY, SHOCKED, KNOCKED_OUT }
 
 const BODY_TEXTURE_SIZE: float = 512.0
 const EYE_HALF_SIZE: Vector2 = Vector2(50.0, 68.0)
@@ -92,6 +92,8 @@ func _draw() -> void:
 				_draw_chevron(center, side, squeeze)
 			Mood.HAPPY:
 				_draw_arc_eye(center, squeeze)
+			Mood.KNOCKED_OUT:
+				_draw_cross_eye(center, squeeze)
 			_:
 				_draw_eye(center, squeeze, side)
 	if _sweat:
@@ -172,6 +174,12 @@ func _draw_chevron(center: Vector2, side: float, squeeze: float) -> void:
 		center + Vector2(side * w * 0.7, h),
 	])
 	draw_polyline(points, EYE_COLOR, 26.0, true)
+
+
+func _draw_cross_eye(center: Vector2, squeeze: float) -> void:
+	var reach: Vector2 = EYE_HALF_SIZE * Vector2(0.8 * squeeze, 0.62)
+	for side in [-1.0, 1.0]:
+		draw_line(center + reach * Vector2(-1.0, -side), center + reach * Vector2(1.0, side), EYE_COLOR, 27.0, true)
 
 
 func _draw_arc_eye(center: Vector2, squeeze: float) -> void:

@@ -5,7 +5,8 @@ extends "res://tools/testing/capture.gd"
 ##
 ## Options (environment): BF_WORLD, REEL_SECONDS (length), REEL_FROM (first second kept), REEL_P1 / REEL_P2
 ## (parts, e.g. "shotgun_mk1:2,fire_rounds_mk1:1"), REEL_SKILL (0..2), REEL_SCENE (duel | menu),
-## REEL_STEP (keep every n-th frame, 1 = 60 fps), REEL_CLOSE (zoom: the camera sticks to the fighter in slot 1).
+## REEL_STEP (keep every n-th frame, 1 = 60 fps), REEL_CLOSE (zoom: the camera sticks to the fighter in slot 1),
+## REEL_HP (both fighters start the recording with this much health, so a knockout comes early).
 
 var _reel: FileAccess = null
 var _reel_from: float = 3.0
@@ -21,6 +22,10 @@ func _build_script() -> void:
 	_reel = FileAccess.open(_out_dir.path_join("frames.mjpeg"), FileAccess.WRITE)
 	_hooks.append(_reel_frame)
 	if _env("REEL_SCENE", "duel") == "duel":
+		if OS.has_environment("REEL_HP"):
+			_at(_reel_from, "call", func():
+				for slot in [1, 2]:
+					_stress_game().get_player_by_slot(slot).health_component.health = _env("REEL_HP", "100").to_int())
 		_at(0.1, "call", func():
 			var settings = root.get_node("UserSettings")
 			settings.set_value(&"progress_bot_world", _env("BF_WORLD", "verdant"))

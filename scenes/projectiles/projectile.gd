@@ -264,6 +264,7 @@ func _on_collision(collision: KinematicCollision2D) -> void:
 		return
 
 	if is_player:
+		(collider as Player).note_round_strike(velocity)
 		if is_network_authority and KillLog.listener != null:
 			KillLog.note_damage(collider as Node, &"round", _kill_note())
 		_apply_range_bonus()
@@ -935,6 +936,7 @@ func play_remote_despawn_feedback(reason: StringName, despawn_position: Vector2)
 			for node in get_tree().get_nodes_in_group(GameSettings.PLAYERS_GROUP):
 				var player: Player = node as Player
 				if player != null and not player.is_eliminated() and player.global_position.distance_to(despawn_position) < 30.0:
+					player.note_round_strike(velocity)
 					hit = true
 					break
 			if not hit:
@@ -952,14 +954,14 @@ func _setup_tracer(style: Dictionary) -> void:
 	var body_color: Color = style["body_color"]
 	_tracer = ProjectileTracer.new()
 	# Faster rounds draw longer streaks: a sniper shot reads as a line of light, pellets as short sparks.
-	var streak: float = clampf(muzzle_speed * 0.085, 60.0, 250.0) + 30.0 * projectile_scale
-	_tracer.setup(self, body_color.lightened(0.15), 3.2 * maxf(projectile_scale, 0.6), streak)
+	var streak: float = clampf(muzzle_speed * 0.12, 80.0, 330.0) + 30.0 * projectile_scale
+	_tracer.setup(self, body_color.lightened(0.1), 11.0 * maxf(projectile_scale, 0.6), streak)
 	add_child(_tracer)
 	_head_glow = Sprite2D.new()
 	_head_glow.texture = FxLib.TEX_GLOW
 	_head_glow.material = FxLib.additive_material()
 	_head_glow.modulate = Color(body_color.r, body_color.g, body_color.b, 0.75)
-	_head_glow.scale = Vector2.ONE * 0.26 * maxf(projectile_scale, 0.7)
+	_head_glow.scale = Vector2.ONE * 0.42 * maxf(projectile_scale, 0.7)
 	_head_glow.z_index = -1
 	add_child(_head_glow)
 

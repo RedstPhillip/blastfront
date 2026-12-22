@@ -5,8 +5,9 @@ extends Control
 ## diagonal bars in the scoring player's colour.
 
 const BAR_SLANT: float = -0.07
-const TUCKED_SCALE: float = 0.62
-const TUCKED_Y: float = 80.0
+## Point banners sit under the scoreboard at this size, so they never cover the knockout or its replay.
+const POINT_SCALE: float = 0.62
+const POINT_Y: float = 80.0
 
 var _title: Label = null
 var _subtitle: Label = null
@@ -17,7 +18,6 @@ var _bar_bottom: Polygon2D = null
 var _bar_stripe: Polygon2D = null
 var _sequence: Tween = null
 var _bars_tween: Tween = null
-var _tuck_tween: Tween = null
 
 
 func _ready() -> void:
@@ -69,7 +69,7 @@ func _layout() -> void:
 ## Round intro: title, optional subtitle and a countdown ending in FIGHT exactly at `duration`.
 func play_intro(round_number: int, duration: float, subtitle: String, title_override: String = "") -> void:
 	_kill_sequences()
-	_untuck_now()
+	_place_at_top(false)
 	_title.text = title_override if title_override != "" else "ROUND %d" % round_number
 	_title.add_theme_color_override("font_color", UiStyle.TEXT)
 	_subtitle.text = subtitle
@@ -119,68 +119,52 @@ func _pop_count(text: String, color: Color, is_final: bool) -> void:
 ## so the moment lands without slabs of colour covering the arena.
 func play_point(color: Color, title: String, subtitle: String, big: bool = false) -> void:
 	_kill_sequences()
+	_place_at_top(true)
 	_title.text = title
 	_title.add_theme_color_override("font_color", color.lightened(0.35))
 	_subtitle.text = subtitle
 	_count.modulate.a = 0.0
 	var w: float = size.x
 	var h: float = size.y
-	var sweep: float = w + 400.0
+	# Shrunk, the band has to reach further to still span the screen.
+	var beyond: float = w * (1.0 / POINT_SCALE - 1.0) * 0.5
+	var rest: float = -200.0 - beyond
+	var sweep: float = w + 400.0 + beyond * 2.0
 	var ink: Color = Color(0.0, 0.012, 0.016, 0.78)
 	_setup_bar(_bar_top, ink, h * 0.5 - 150.0, 82.0, sweep, true)
 	_setup_bar(_bar_bottom, ink, h * 0.5 - 68.0, 104.0, sweep, false)
 	_setup_bar(_bar_stripe, Color(color.lightened(0.15), 0.95), h * 0.5 - 22.0, 3.0, sweep)
-	_bar_top.position.x = -sweep
-	_bar_stripe.position.x = w + 200.0
-	_bar_bottom.position.x = w + 200.0
-	_flash.color = Color(color.r, color.g, color.b, 0.3)
+	_bar_top.position.x = rest - sweep
+	_bar_stripe.position.x = w + beyond + 200.0
+	_bar_bottom.position.x = w + beyond + 200.0
 	_title.modulate.a = 0.0
 	_subtitle.modulate.a = 0.0
 	_title.scale = Vector2(0.7, 0.7)
 	AudioDirector.play(&"round_win_big" if big else &"round_win")
 	AudioDirector.play(&"ui_whoosh")
-	var hold: float = 1.15
+	var hold: float = 1.7
 	_bars_tween = create_tween().set_ignore_time_scale(true)
 	_bars_tween.set_parallel(true)
-	_bars_tween.tween_property(_flash, "color:a", 0.0, 0.6)
-	_bars_tween.tween_property(_bar_top, "position:x", -200.0, 0.32).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
-	_bars_tween.tween_property(_bar_stripe, "position:x", -200.0, 0.36).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT).set_delay(0.03)
-	_bars_tween.tween_property(_bar_bottom, "position:x", -200.0, 0.4).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT).set_delay(0.05)
+	_bars_tween.tween_property(_bar_top, "position:x", rest, 0.32).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+	_bars_tween.tween_property(_bar_stripe, "position:x", rest, 0.36).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT).set_delay(0.03)
+	_bars_tween.tween_property(_bar_bottom, "position:x", rest, 0.4).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT).set_delay(0.05)
 	_bars_tween.tween_property(_title, "modulate:a", 1.0, 0.15).set_delay(0.12)
 	_bars_tween.tween_property(_title, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).set_delay(0.12)
 	_bars_tween.tween_property(_subtitle, "modulate:a", 1.0, 0.2).set_delay(0.25)
-	_bars_tween.tween_property(_bar_top, "position:x", w + 300.0, 0.4).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN).set_delay(hold)
-	_bars_tween.tween_property(_bar_stripe, "position:x", -sweep - 300.0, 0.4).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN).set_delay(hold + 0.03)
-	_bars_tween.tween_property(_bar_bottom, "position:x", -sweep - 300.0, 0.4).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN).set_delay(hold + 0.05)
+	_bars_tween.tween_property(_bar_top, "position:x", w + beyond + 300.0, 0.4).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN).set_delay(hold)
+	_bars_tween.tween_property(_bar_stripe, "position:x", rest - sweep, 0.4).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN).set_delay(hold + 0.03)
+	_bars_tween.tween_property(_bar_bottom, "position:x", rest - sweep, 0.4).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN).set_delay(hold + 0.05)
 	_bars_tween.tween_property(_title, "modulate:a", 0.0, 0.25).set_delay(hold)
 	_bars_tween.tween_property(_subtitle, "modulate:a", 0.0, 0.25).set_delay(hold)
 
 
-## The kill cam's replay needs the middle of the screen: the point banner shrinks up into the replay's top
-## wash (title centred TUCKED_Y px from the top) and comes back down when the replay ends.
-func tuck(tucked: bool) -> void:
-	if _tuck_tween != null and _tuck_tween.is_valid():
-		_tuck_tween.kill()
+func _place_at_top(at_top: bool) -> void:
 	var title_center_y: float = size.y * 0.5 - 60.0
 	pivot_offset = Vector2(size.x * 0.5, title_center_y)
-	var target_scale: Vector2 = Vector2.ONE * (TUCKED_SCALE if tucked else 1.0)
-	var target_y: float = (TUCKED_Y - title_center_y) if tucked else 0.0
-	# The point's flash covers the whole screen; shrunk it would show as a box.
-	_flash.visible = not tucked
-	if not tucked and _title.modulate.a <= 0.01 and _subtitle.modulate.a <= 0.01:
-		_untuck_now()
-		return
-	_tuck_tween = create_tween().set_ignore_time_scale(true).set_parallel(true)
-	_tuck_tween.tween_property(self, "position:y", target_y, 0.3).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	_tuck_tween.tween_property(self, "scale", target_scale, 0.3).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-
-
-func _untuck_now() -> void:
-	if _tuck_tween != null and _tuck_tween.is_valid():
-		_tuck_tween.kill()
-	position.y = 0.0
-	scale = Vector2.ONE
-	_flash.visible = true
+	position.y = POINT_Y - title_center_y if at_top else 0.0
+	scale = Vector2.ONE * (POINT_SCALE if at_top else 1.0)
+	# The flash covers the whole screen; shrunk it would show as a box.
+	_flash.visible = not at_top
 
 
 func hide_banner() -> void:

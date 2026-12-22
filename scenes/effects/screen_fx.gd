@@ -99,8 +99,7 @@ func _process(delta: float) -> void:
 	_update_chrono(real_delta, viewport_size)
 
 
-## Slowed time (Time Control): a cold grade gathered around the slowed player, with slow ripples running
-## out of them; the player who is slowed gets it over the whole screen.
+## Slowed time (Time Control): a cold grade gathered around the slowed player; the player who is slowed gets it over the whole screen.
 func _update_chrono(delta: float, viewport_size: Vector2) -> void:
 	var flow: Dictionary = TimeFlow.strongest()
 	var target: float = 0.0

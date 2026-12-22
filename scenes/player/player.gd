@@ -9,6 +9,7 @@ const DEFAULT_BODY_TEXTURE: Texture2D = preload("res://assets/player/body/blue.p
 const BODY_SHADER: Shader = preload("res://scenes/player/player_body.gdshader")
 const BODY_TEXTURE_PATH: String = "res://assets/player/body/%s.png"
 const LOW_HEALTH_RATIO: float = 0.3
+const HITSTOP_MIN_DAMAGE: int = 12
 const WALL_SLIDE_FEEDBACK_INTERVAL: float = 0.09
 
 const HEALING_AREA_SEGMENTS: int = 72
@@ -170,6 +171,12 @@ var _ripple_timer: float = 0.0
 var _pending_hit_damage: int = 0
 var _pending_hit_count: int = 0
 var _pending_hit_direction: Vector2 = Vector2.ZERO
+## The latest hit, for the way a knocked-out body flies.
+var _last_hit_direction: Vector2 = Vector2.ZERO
+var _last_hit_damage: int = 0
+## Flight direction of the round that just struck, and until when it explains the hit (msec).
+var _round_direction: Vector2 = Vector2.ZERO
+var _round_direction_until: int = 0
 var _run_dust_timer: float = 0.0
 var _step_sound_timer: float = 0.0
 var _last_feedback_grounded: bool = false
@@ -1245,8 +1252,7 @@ func _play_air_jump_feedback() -> void:
 	if control_mode == GameSettings.CONTROL_LOCAL:
 		ResearchQuestManager.record_local_action(ResearchQuestManager.EVENT_JUMP)
 	var feet: Vector2 = global_position + Vector2(0.0, hover_dist - 4.0)
-	GameJuice.spawn_burst(&"dash_shockwave", feet, Vector2.DOWN, get_visual_tint(), 0.45)
-	GameJuice.spawn_burst(&"jump", feet, Vector2.DOWN, Color(0.92, 0.9, 0.84, 0.55))
+	GameJuice.spawn_burst(&"air_jump", feet, Vector2.DOWN, get_visual_tint())
 	AudioDirector.play_at(&"jump", global_position, 2.0, 1.25)
 
 
@@ -1298,21 +1304,22 @@ func pose_replay(pose: Dictionary, snap: bool) -> void:
 func replay_hit(source_position: Vector2, damage: int) -> void:
 	var heavy: bool = damage >= 40
 	_hit_flash_timer = GameSettings.PLAYER_HIT_FLASH_TIME
-	_body_punch_scale = Vector2(1.24, 0.78) if heavy else Vector2(1.18, 0.84)
-	if _face != null:
-		_face.set_expression(PlayerFace.Mood.HURT, 0.38)
 	var away: Vector2 = global_position - source_position
 	if away.length_squared() <= GameSettings.PLAYER_MIN_VECTOR_LENGTH_SQUARED:
 		away = Vector2(-last_dir, -0.25)
+	_last_hit_direction = away.normalized()
+	_last_hit_damage = damage
+	_take_hit_pose(_last_hit_direction, heavy)
 	GameJuice.spawn_burst(&"hit_heavy" if heavy else &"hit", global_position, away.normalized(), get_visual_tint())
 
 
 ## Kill cam puppet only: the recorded knockout plays again (the burst and screen kick, no decals).
 func replay_death() -> void:
 	var tint: Color = get_visual_tint()
-	GameJuice.spawn_burst(&"death", global_position, Vector2.UP, tint)
-	GameJuice.shockwave(global_position, 1.2, 0.6)
-	GameJuice.flash(Color(1.0, 0.97, 0.9, 1.0), 0.22, 0.2)
+	GameJuice.spawn_burst(&"death", global_position, _last_hit_direction, tint)
+	_throw_wreck(velocity, false)
+	GameJuice.shockwave(global_position, 1.0, 0.5)
+	GameJuice.flash(Color(1.0, 0.97, 0.9, 1.0), 0.14, 0.12)
 	GameJuice.shake(GameSettings.PLAYER_DEATH_SHAKE_STRENGTH * 0.7, GameSettings.PLAYER_DEATH_SHAKE_TIME)
 
 
@@ -2114,6 +2121,17 @@ func apply_hit_feedback(source_position: Vector2, damage: int = GameSettings.PRO
 	_pending_hit_direction += away_from_source.normalized() * float(maxi(damage, 1))
 
 
+## A round reports how it flew when it strikes, so the hit is shown along its path: where on the round body
+## it touched says little about where the shot came from.
+func note_round_strike(direction: Vector2) -> void:
+	_round_direction = direction.normalized()
+	_round_direction_until = Time.get_ticks_msec() + 120
+
+
+func _shown_hit_direction(pushed: Vector2) -> Vector2:
+	return _round_direction if Time.get_ticks_msec() < _round_direction_until else pushed
+
+
 func _flush_hit_feedback() -> void:
 	var damage: int = _pending_hit_damage
 	var hits: int = _pending_hit_count
@@ -2123,32 +2141,60 @@ func _flush_hit_feedback() -> void:
 	_pending_hit_direction = Vector2.ZERO
 	if hits <= 0 or not is_inside_tree():
 		return
+	var shown_direction: Vector2 = _shown_hit_direction(hit_direction)
+	_last_hit_direction = shown_direction
+	_last_hit_damage = damage
 	var tint: Color = GameSettings.player_color_value(_get_effective_color_id())
 	# Several pellets at once may shove harder than a single bullet, but stay controllable.
 	var max_ratio: float = 1.8 if hits == 1 else 2.4
 	var damage_ratio: float = clampf(float(damage) / maxf(float(GameSettings.PROJECTILE_DAMAGE), 1.0), 0.75, max_ratio)
 
 	var heavy: bool = damage >= 40
-	_body_punch_scale = Vector2(1.24, 0.78) if heavy else Vector2(1.18, 0.84)
-	if _face != null:
-		_face.set_expression(PlayerFace.Mood.HURT, 0.38)
+	_take_hit_pose(shown_direction, heavy)
 
 	if control_mode != GameSettings.CONTROL_REMOTE and movement_enabled:
 		var ice_shove: float = ICE_KNOCKBACK_SCALE if is_on_ice() else 1.0
 		velocity.x += hit_direction.x * GameSettings.PLAYER_HIT_KNOCKBACK_X * damage_ratio * ice_shove
 		velocity.y -= GameSettings.PLAYER_HIT_KNOCKBACK_Y * damage_ratio
 
-	GameJuice.spawn_burst(&"hit_heavy" if heavy else &"hit", global_position, hit_direction, tint, 1.0 + 0.12 * float(hits - 1))
+	GameJuice.spawn_burst(&"hit_heavy" if heavy else &"hit", global_position, shown_direction, tint, 1.0 + 0.12 * float(hits - 1))
 	AudioDirector.play_at(&"hit_heavy" if heavy else &"hit", global_position)
 	GameJuice.shake(GameSettings.PLAYER_HIT_SHAKE_STRENGTH * damage_ratio, GameSettings.PLAYER_HIT_SHAKE_TIME)
-	GameJuice.kick(hit_direction, 4.0 * damage_ratio)
+	GameJuice.kick(shown_direction, 6.0 * damage_ratio)
 	GameJuice.spawn_damage_number(global_position, damage, tint, get_instance_id())
 	ImpactDecals.splatter_around(global_position, tint, 1 if not heavy else 2, 70.0)
-	if heavy:
-		GameJuice.hitstop(0.035, 0.08)
+	# The world holds its breath for a hit; burns and other small ticks pass without it.
+	if damage >= HITSTOP_MIN_DAMAGE:
+		GameJuice.hitstop(0.075 if heavy else 0.05, 0.04)
 	if _is_local_view_player():
 		GameJuice.flash(Color(0.9, 0.05, 0.08, 1.0), 0.16 * damage_ratio, 0.22)
 		GameJuice.aberration(0.6 * damage_ratio, 0.22)
+
+
+## The body gives way to a hit: it squashes, tips over backwards and the cloth is thrown back.
+func _take_hit_pose(hit_direction: Vector2, heavy: bool) -> void:
+	_body_punch_scale = Vector2(1.24, 0.78) if heavy else Vector2(1.18, 0.84)
+	_body_sprite.rotation += hit_direction.x * (0.7 if heavy else 0.45)
+	if _headband != null:
+		_headband.push(hit_direction * (900.0 if heavy else 600.0))
+	if _face != null:
+		_face.set_expression(PlayerFace.Mood.HURT, 0.38)
+
+
+## The knocked-out body flies on without the fighter. Runs at the end of the frame, once every hit of the
+## volley that did it has been counted.
+func _throw_wreck(carried: Vector2, leaves_paint: bool) -> void:
+	if not is_inside_tree():
+		return
+	var direction: Vector2 = _shown_hit_direction(_pending_hit_direction if _pending_hit_count > 0 else _last_hit_direction)
+	var damage: int = maxi(_pending_hit_damage, _last_hit_damage)
+	var light: Vector2 = Vector2(-_light_direction.x, _light_direction.y) if _body_sprite.flip_h else _light_direction
+	var wreck: FighterWreck = FighterWreck.new()
+	wreck.setup(_body_sprite, get_node_or_null(^"Gun/VisualRoot") as Node2D, get_visual_tint(), signf(last_dir) if last_dir != 0.0 else 1.0, light.rotated(_body_sprite.global_rotation))
+	var world: Node = get_tree().get_first_node_in_group(GameSettings.GAME_WORLD_GROUP)
+	wreck.position = global_position
+	(world if world != null else get_parent()).add_child(wreck)
+	wreck.launch(direction, clampf(float(damage - 15) / 60.0, 0.0, 1.0), carried, leaves_paint)
 
 
 func apply_stun(duration: float) -> void:
@@ -3042,15 +3088,16 @@ func _on_health_depleted() -> void:
 	var tint: Color = GameSettings.player_color_value(_get_effective_color_id())
 	_hit_flash_timer = GameSettings.PLAYER_HIT_FLASH_TIME
 	_body_punch_scale = Vector2(1.28, 0.72)
-	GameJuice.spawn_burst(&"death", global_position, Vector2.UP, tint)
+	GameJuice.spawn_burst(&"death", global_position, _shown_hit_direction(_pending_hit_direction if _pending_hit_count > 0 else _last_hit_direction), tint)
+	_throw_wreck.call_deferred(velocity, true)
 	AudioDirector.play_at(&"death", global_position)
 	GameJuice.shake(GameSettings.PLAYER_DEATH_SHAKE_STRENGTH, GameSettings.PLAYER_DEATH_SHAKE_TIME)
 	GameJuice.add_trauma(0.55)
 	GameJuice.zoom_punch(0.06)
-	GameJuice.flash(Color(1.0, 0.97, 0.9, 1.0), 0.32, 0.25)
-	GameJuice.shockwave(global_position, 1.4, 0.7)
+	GameJuice.flash(Color(1.0, 0.97, 0.9, 1.0), 0.18, 0.12)
+	GameJuice.shockwave(global_position, 1.0, 0.5)
 	GameJuice.aberration(1.4, 0.45)
-	GameJuice.hitstop(0.07, 0.05)
+	GameJuice.hitstop(0.12, 0.03)
 	AudioDirector.duck_music(-10.0, 0.5, 1.4)
 	ImpactDecals.splatter_around(global_position, tint, 7, 150.0)
 	set_eliminated(true)

@@ -17,8 +17,8 @@ func configure(direction: Vector2, tint: Color = Color(1.0, 0.82, 0.38, 1.0), po
 
 func _ready() -> void:
 	rotation = _direction.angle()
-	var flash: Polygon2D = _make_flash_polygon(34.0 * _power, 9.0 * _power, _tint)
-	var core: Polygon2D = _make_flash_polygon(18.0 * _power, 4.5 * _power, Color(1.0, 0.98, 0.85, 1.0))
+	var flash: Polygon2D = _make_flash_polygon(44.0 * _power, 15.0 * _power, _tint)
+	var core: Polygon2D = _make_flash_polygon(26.0 * _power, 7.0 * _power, Color(1.0, 0.98, 0.85, 1.0))
 	flash.material = FxLib.additive_material()
 	core.material = FxLib.additive_material()
 	add_child(flash)
@@ -26,9 +26,10 @@ func _ready() -> void:
 	flash.scale = Vector2(0.6, 0.8)
 	FxLib.spawn_time_scale = time_scale
 	var tween: Tween = create_tween().set_parallel(true).set_speed_scale(time_scale)
-	tween.tween_property(flash, "scale", Vector2(1.2, 1.1), 0.05).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tween.tween_property(flash, "modulate:a", 0.0, 0.07).set_delay(0.015)
-	tween.tween_property(core, "modulate:a", 0.0, 0.05)
+	# Full for two frames, then it snaps shut along the barrel instead of fading into a smudge.
+	tween.tween_property(flash, "scale", Vector2(1.1, 1.0), 0.03).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tween.tween_property(flash, "scale", Vector2(1.35, 0.0), 0.05).set_delay(0.035)
+	tween.tween_property(core, "scale", Vector2(1.2, 0.0), 0.05).set_delay(0.03)
 
 	FxLib.glow_flash(self, Color(_tint.r, _tint.g, _tint.b, 0.85), 70.0 * _power, 0.1)
 	FxLib.light_flash(self, _tint, 1.5 * _power, 150.0 * _power, 0.09)
@@ -42,17 +43,18 @@ func _ready() -> void:
 	get_tree().create_timer(1.1 / maxf(time_scale, 0.05), false).timeout.connect(queue_free)
 
 
+## A long tongue out of the barrel with two or three shorter ones to each side, different on every shot.
 func _make_flash_polygon(length: float, width: float, color: Color) -> Polygon2D:
 	var polygon: Polygon2D = Polygon2D.new()
 	polygon.color = color
-	polygon.polygon = PackedVector2Array([
-		Vector2(-2, 0),
-		Vector2(length * 0.12, -width * 0.8),
-		Vector2(length * 0.3, -width),
-		Vector2(length * 0.48, -width * 0.32),
-		Vector2(length, 0),
-		Vector2(length * 0.48, width * 0.32),
-		Vector2(length * 0.3, width),
-		Vector2(length * 0.12, width * 0.8),
-	])
+	var points: PackedVector2Array = PackedVector2Array([Vector2(-2.0, 0.0)])
+	var spikes: Array[Vector2] = []
+	for angle in [-1.15, -0.62, 0.0, 0.62, 1.15]:
+		var reach: float = length if angle == 0.0 else width * randf_range(1.0, 1.9)
+		spikes.append(Vector2.from_angle(angle + (randf_range(-0.16, 0.16) if angle != 0.0 else 0.0)) * reach)
+	for index in range(spikes.size()):
+		points.append(spikes[index])
+		if index < spikes.size() - 1:
+			points.append((spikes[index].normalized() + spikes[index + 1].normalized()).normalized() * width * 0.42)
+	polygon.polygon = points
 	return polygon

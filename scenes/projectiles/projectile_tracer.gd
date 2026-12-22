@@ -1,8 +1,8 @@
 class_name ProjectileTracer
 extends Line2D
 
-## Additive, tapered light trail that follows a projectile in world space and fades out on its own
-## once the projectile is gone.
+## The light a round draws behind it: a white-hot core in the round's colour, tapering off along the way it
+## flew. Follows the projectile in world space and burns out on its own once the round is gone.
 
 const MAX_POINTS: int = 24
 
@@ -11,7 +11,8 @@ var _target: Node2D = null
 var _detached: bool = false
 
 static var _width_curve: Curve = null
-static var _ramps: Dictionary = {}
+static var _ramp: Gradient = null
+static var _sections: Dictionary = {}
 
 
 func setup(target: Node2D, color: Color, width_px: float, length: float) -> void:
@@ -26,13 +27,15 @@ func setup(target: Node2D, color: Color, width_px: float, length: float) -> void
 	end_cap_mode = Line2D.LINE_CAP_ROUND
 	antialiased = true
 	width_curve = _get_width_curve()
-	gradient = _get_ramp(color)
+	gradient = _get_ramp()
+	texture = _get_section(color)
+	texture_mode = Line2D.LINE_TEXTURE_STRETCH
 
 
 func _physics_process(delta: float) -> void:
 	if _detached:
-		width = maxf(width - delta * 40.0, 0.0)
-		modulate.a = maxf(modulate.a - delta * 7.0, 0.0)
+		width = maxf(width - delta * 45.0, 0.0)
+		modulate.a = maxf(modulate.a - delta * 5.0, 0.0)
 		if modulate.a <= 0.0 or width <= 0.0:
 			queue_free()
 		return
@@ -77,16 +80,33 @@ func _trim_to_length() -> void:
 		index -= 1
 
 
-## One shared gradient per tracer colour; projectiles spawn in volleys, so this avoids rebuilding it each shot.
-static func _get_ramp(color: Color) -> Gradient:
+## How bright the streak is from its tail to the round.
+static func _get_ramp() -> Gradient:
+	if _ramp == null:
+		_ramp = Gradient.new()
+		_ramp.offsets = PackedFloat32Array([0.0, 0.5, 1.0])
+		_ramp.colors = PackedColorArray([Color(1.0, 1.0, 1.0, 0.0), Color(1.0, 1.0, 1.0, 0.4), Color.WHITE])
+	return _ramp
+
+
+## The streak across its width: colour at the edges, white in the middle. One texture per colour, shared by
+## every round that flies in it.
+static func _get_section(color: Color) -> GradientTexture2D:
 	var key: int = color.to_rgba32()
-	var ramp: Gradient = _ramps.get(key) as Gradient
-	if ramp == null:
-		ramp = Gradient.new()
-		ramp.offsets = PackedFloat32Array([0.0, 0.55, 1.0])
-		ramp.colors = PackedColorArray([Color(color.r, color.g, color.b, 0.0), Color(color.r, color.g, color.b, 0.45), Color(1.0, 0.98, 0.9, 0.95)])
-		_ramps[key] = ramp
-	return ramp
+	var section: GradientTexture2D = _sections.get(key) as GradientTexture2D
+	if section == null:
+		var across: Gradient = Gradient.new()
+		var hot: Color = color.lerp(Color(1.0, 0.99, 0.94), 0.85)
+		across.offsets = PackedFloat32Array([0.0, 0.3, 0.44, 0.56, 0.7, 1.0])
+		across.colors = PackedColorArray([Color(color, 0.0), Color(color, 0.55), hot, hot, Color(color, 0.55), Color(color, 0.0)])
+		section = GradientTexture2D.new()
+		section.gradient = across
+		section.width = 4
+		section.height = 32
+		section.fill_from = Vector2(0.0, 0.0)
+		section.fill_to = Vector2(0.0, 1.0)
+		_sections[key] = section
+	return section
 
 
 static func _get_width_curve() -> Curve:

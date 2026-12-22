@@ -276,7 +276,8 @@ static func ring(parent: Node, color: Color, start_size: float, end_size: float,
 	var texture_size: float = float(TEX_RING.get_width())
 	sprite.scale = Vector2.ONE * (start_size / texture_size)
 	parent.add_child(sprite)
-	var tween: Tween = sprite.create_tween().set_parallel(true).set_speed_scale(spawn_time_scale)
+	# A ring that crawls through slowed time would hang over the fight for seconds.
+	var tween: Tween = sprite.create_tween().set_parallel(true).set_speed_scale(maxf(spawn_time_scale, 0.7))
 	tween.tween_property(sprite, "scale", Vector2.ONE * (end_size / texture_size), duration).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
 	tween.tween_property(sprite, "modulate:a", 0.0, duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tween.chain().tween_callback(sprite.queue_free)

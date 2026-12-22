@@ -121,15 +121,11 @@ void fragment() {
 		cd.x *= aspect;
 		float cdist = length(cd);
 		float field = 1.0 - smoothstep(chrono_radius * 0.55, chrono_radius * 1.5, cdist);
-		float reach = clamp(max(field, chrono_self * 0.85) + 0.22, 0.0, 1.0);
+		float reach = clamp(max(field, chrono_self * 0.6) + 0.1, 0.0, 1.0);
 		float cluma = dot(col, vec3(0.299, 0.587, 0.114));
 		vec3 cold = vec3(cluma) * mix(vec3(1.0), chrono_color * 1.3, 0.7);
 		col = mix(col, cold, chrono * reach * 0.62);
-		// Ripples crawl outwards from the slowed player, fading with distance.
-		float ripple = sin(cdist / max(chrono_radius, 0.01) * 9.0 - TIME * 2.2);
-		ripple = smoothstep(0.82, 1.0, ripple) * (1.0 - smoothstep(chrono_radius * 0.4, chrono_radius * 3.2, cdist));
-		col += chrono_color * ripple * chrono * 0.16;
-		col = mix(col, chrono_color * 0.22, chrono * edge * (0.28 + 0.4 * chrono_self));
+		col = mix(col, chrono_color * 0.22, chrono * edge * (0.16 + 0.34 * chrono_self));
 	}
 
 	col = mix(col, flash_color.rgb, clamp(flash_amount, 0.0, 1.0));

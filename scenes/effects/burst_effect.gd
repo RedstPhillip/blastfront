@@ -56,7 +56,15 @@ func _build() -> void:
 			_emit({"amount": 7, "lifetime": 0.45, "direction": Vector2(0.0, 0.2), "spread": 95.0,
 				"speed": Vector2(50.0, 130.0), "gravity": Vector2(0, -30), "size": Vector2(0.2, 0.36), "curve": &"puff",
 				"color": WorldConditions.dust_color, "damping": Vector2(120, 220)})
-			FxLib.ring(self, Color(1, 1, 1, 0.22), 10.0, 54.0, 0.28, false)
+			_track(0.3)
+		&"air_jump":
+			# A kick off thin air: a flat puff pressed downwards and a few streaks in the fighter's colour.
+			_emit({"amount": 5, "lifetime": 0.32, "direction": Vector2.DOWN, "spread": 70.0,
+				"speed": Vector2(60.0, 150.0), "gravity": Vector2(0, -30), "size": Vector2(0.16, 0.3), "curve": &"puff",
+				"color": Color(1.0, 1.0, 1.0, 0.4), "damping": Vector2(160, 260)})
+			_emit({"texture": FxLib.TEX_SPARK, "amount": 5, "lifetime": 0.18, "direction": Vector2.DOWN, "spread": 32.0,
+				"speed": Vector2(180.0, 320.0), "size": Vector2(0.24, 0.42), "align": true,
+				"color": Color(_tint.lerp(Color.WHITE, 0.5), 0.8), "additive": true})
 			_track(0.3)
 		&"land":
 			var strength: float = clampf(_power, 0.4, 1.6)
@@ -66,8 +74,6 @@ func _build() -> void:
 			_emit({"texture": FxLib.TEX_DEBRIS, "amount": int(5 * strength), "lifetime": 0.45, "direction": Vector2.UP,
 				"spread": 70.0, "speed": Vector2(90.0, 200.0) * strength, "gravity": Vector2(0, 900), "size": Vector2(0.12, 0.24),
 				"color": WorldConditions.debris_color.lightened(0.1), "spin": Vector2(-400, 400)})
-			if strength > 1.0:
-				FxLib.ring(self, Color(1, 1, 1, 0.3), 16.0, 90.0 * strength, 0.32, false)
 		&"dash":
 			# Kicked-up dust behind the dasher and a thin air wake ahead of the burst.
 			_emit({"amount": 6, "lifetime": 0.4, "direction": Vector2(-_direction.x, -0.25), "spread": 30.0,
@@ -203,8 +209,7 @@ func _build() -> void:
 			_track(0.6)
 		&"time_slow":
 			# Rings close in on the slowed player and motes hang in the air around them.
-			FxLib.ring(self, Color(_tint, 0.95), 280.0, 60.0, 0.55)
-			FxLib.ring(self, Color(1.0, 1.0, 1.0, 0.5), 200.0, 46.0, 0.4)
+			FxLib.ring(self, Color(_tint, 0.8), 190.0, 60.0, 0.4)
 			_emit({"texture": FxLib.TEX_DOT, "amount": 16, "lifetime": 1.4, "direction": Vector2.UP, "spread": 180.0,
 				"speed": Vector2(10.0, 40.0), "gravity": Vector2(0, -8), "size": Vector2(0.08, 0.16), "curve": &"pop",
 				"color": Color(_tint.lightened(0.4), 0.9), "additive": true, "radius": 60.0, "damping": Vector2(5, 15)})
@@ -212,7 +217,7 @@ func _build() -> void:
 			FxLib.light_flash(self, _tint, 1.8, 260.0, 0.6)
 			_track(1.5)
 		&"time_release":
-			FxLib.ring(self, Color(_tint, 0.7), 50.0, 240.0, 0.4)
+			FxLib.ring(self, Color(_tint, 0.6), 50.0, 150.0, 0.32)
 			_emit({"texture": FxLib.TEX_SPARK, "amount": 12, "lifetime": 0.3, "direction": Vector2.UP, "spread": 180.0,
 				"speed": Vector2(200.0, 420.0), "gravity": Vector2.ZERO, "size": Vector2(0.2, 0.4), "align": true,
 				"color": Color(_tint.lightened(0.3), 1.0), "additive": true, "damping": Vector2(200, 400)})
@@ -230,9 +235,31 @@ func _build_hit(intensity: float) -> void:
 	_emit({"texture": FxLib.TEX_SPARK, "amount": int(7 * intensity), "lifetime": 0.2, "direction": _direction, "spread": 38.0,
 		"speed": Vector2(260.0, 520.0), "gravity": Vector2(0, 300), "size": Vector2(0.3, 0.55), "align": true,
 		"color": Color(1.0, 0.96, 0.85, 1.0), "additive": true})
-	FxLib.glow_flash(self, Color(1.0, 1.0, 1.0, 0.55), 70.0 * intensity, 0.14)
-	FxLib.ring(self, Color(paint.r, paint.g, paint.b, 0.6), 8.0, 64.0 * intensity, 0.24)
+	FxLib.glow_flash(self, Color(1.0, 0.98, 0.92, 0.7), 78.0 * intensity, 0.1)
+	_add_strike(intensity)
 	_track(0.65)
+
+
+## The hit itself, for two or three frames: a white star, stretched along the shot, that says exactly where.
+func _add_strike(intensity: float) -> void:
+	var star: Polygon2D = Polygon2D.new()
+	var points: PackedVector2Array = PackedVector2Array()
+	var spikes: int = 7
+	for index in range(spikes * 2):
+		var angle: float = PI * float(index) / float(spikes)
+		var reach: float = randf_range(20.0, 32.0) if index % 2 == 0 else 7.0
+		points.append(Vector2.from_angle(angle) * reach * Vector2(1.5, 0.8))
+	star.polygon = points
+	star.color = Color(1.0, 0.99, 0.94)
+	star.material = FxLib.additive_material()
+	star.rotation = _direction.angle()
+	star.z_index = 5
+	star.scale = Vector2.ONE * 0.7 * intensity
+	add_child(star)
+	var tween: Tween = star.create_tween().set_speed_scale(time_scale)
+	tween.tween_property(star, "scale", Vector2.ONE * 1.15 * intensity, 0.04)
+	tween.tween_property(star, "scale", Vector2(1.5, 0.0) * intensity, 0.07)
+	tween.tween_callback(star.queue_free)
 
 
 func _build_impact() -> void:
@@ -282,23 +309,23 @@ func _build_spawn() -> void:
 
 func _build_death() -> void:
 	var paint: Color = Color(_tint.r, _tint.g, _tint.b, 1.0)
-	_emit({"texture": FxLib.TEX_DOT, "amount": 34, "lifetime": 0.9, "direction": Vector2.UP, "spread": 180.0,
-		"speed": Vector2(180.0, 620.0), "gravity": Vector2(0, 1100), "size": Vector2(0.18, 0.48), "color": paint,
+	# Paint sprays out behind the shot, some of it all round; the body itself flies on (FighterWreck).
+	_emit({"texture": FxLib.TEX_DOT, "amount": 26, "lifetime": 0.8, "direction": _direction, "spread": 32.0,
+		"speed": Vector2(260.0, 820.0), "gravity": Vector2(0, 1000), "size": Vector2(0.16, 0.44), "color": paint,
 		"damping": Vector2(0, 30), "fade": &"late"})
-	_emit({"texture": FxLib.TEX_DEBRIS, "amount": 12, "lifetime": 1.0, "direction": Vector2.UP, "spread": 160.0,
-		"speed": Vector2(200.0, 520.0), "gravity": Vector2(0, 1200), "size": Vector2(0.35, 0.7), "color": paint.darkened(0.15),
-		"spin": Vector2(-720, 720), "fade": &"late"})
-	_emit({"texture": FxLib.TEX_SPARK, "amount": 22, "lifetime": 0.35, "direction": Vector2.UP, "spread": 180.0,
+	_emit({"texture": FxLib.TEX_DOT, "amount": 16, "lifetime": 0.8, "direction": Vector2.UP, "spread": 180.0,
+		"speed": Vector2(120.0, 420.0), "gravity": Vector2(0, 1100), "size": Vector2(0.14, 0.32), "color": paint.darkened(0.12),
+		"damping": Vector2(0, 30), "fade": &"late"})
+	_emit({"texture": FxLib.TEX_SPARK, "amount": 20, "lifetime": 0.3, "direction": _direction, "spread": 70.0,
 		"speed": Vector2(300.0, 760.0), "gravity": Vector2(0, 300), "size": Vector2(0.35, 0.7), "align": true,
 		"color": Color(1.0, 0.95, 0.85, 1.0), "additive": true})
-	_emit({"texture": FxLib.TEX_SMOKE, "amount": 7, "lifetime": 1.1, "direction": Vector2.UP, "spread": 180.0,
+	_emit({"texture": FxLib.TEX_SMOKE, "amount": 5, "lifetime": 0.9, "direction": Vector2.UP, "spread": 180.0,
 		"speed": Vector2(30.0, 110.0), "gravity": Vector2(0, -40), "size": Vector2(0.4, 0.75), "curve": &"puff",
-		"color": paint.darkened(0.5).lerp(Color(0.2, 0.22, 0.22), 0.5), "fade": &"smoke", "spin": Vector2(-60, 60),
+		"color": Color(paint.lerp(Color(0.62, 0.6, 0.57), 0.6), 0.4), "fade": &"smoke", "spin": Vector2(-60, 60),
 		"damping": Vector2(60, 120)})
-	FxLib.ring(self, Color(1.0, 1.0, 1.0, 0.9), 18.0, 240.0, 0.5)
-	FxLib.ring(self, Color(paint.r, paint.g, paint.b, 0.8), 10.0, 170.0, 0.65)
-	FxLib.glow_flash(self, Color(1.0, 0.95, 0.85, 1.0), 260.0, 0.35)
-	FxLib.light_flash(self, paint.lightened(0.3), 2.4, 320.0, 0.6)
+	FxLib.glow_flash(self, Color(1.0, 0.95, 0.85, 0.9), 150.0, 0.12)
+	FxLib.light_flash(self, paint.lightened(0.3), 2.2, 320.0, 0.4)
+	_add_strike(1.7)
 	_track(1.4)
 
 
