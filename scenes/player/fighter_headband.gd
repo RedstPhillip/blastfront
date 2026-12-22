@@ -4,6 +4,8 @@ extends Node2D
 ## The band around a fighter's head and its two cloth tails, which hang, stream and whip with the motion.
 ## The tails are simulated in world space, so everything that moves the fighter moves them.
 
+const CLOTH_SHADER: Shader = preload("res://scenes/player/fighter_cloth.gdshader")
+## fighter_cloth.gdshader takes this many.
 const TAIL_POINTS: int = 7
 const SEGMENT: float = 4.0
 const DRAG: float = 7.0
@@ -31,9 +33,15 @@ var _knot_world: Vector2 = Vector2.INF
 var _time: float = 0.0
 var _band: Node2D = null
 
+static var _cloth_mesh: ArrayMesh = null
+
+var _ribbons: Array[Node2D] = []
+var _looks: Array[ShaderMaterial] = []
+
 
 func _ready() -> void:
 	_time = randf() * 10.0
+	_build_tails()
 	_band = Node2D.new()
 	_band.draw.connect(_draw_band)
 	add_child(_band)
@@ -43,6 +51,34 @@ func set_team_color(color: Color) -> void:
 	team_color = color
 	if _band != null:
 		_band.queue_redraw()
+		_paint_tails()
+
+
+## The tails lie under the band, the second one behind the first.
+func _build_tails() -> void:
+	if _cloth_mesh == null:
+		_cloth_mesh = FighterLimb.build_ribbon((TAIL_POINTS - 1) * 2, false)
+	for tail in range(2):
+		var look: ShaderMaterial = ShaderMaterial.new()
+		look.shader = CLOTH_SHADER
+		look.set_shader_parameter(&"widths", TAIL_WIDTH * unit)
+		look.set_shader_parameter(&"outline", FighterArt.OUTLINE * 0.8 * unit)
+		_looks.append(look)
+		var ribbon: Node2D = Node2D.new()
+		ribbon.material = look
+		ribbon.visible = false
+		ribbon.draw.connect(func() -> void: ribbon.draw_mesh(_cloth_mesh, null))
+		RenderingServer.canvas_item_set_custom_rect(ribbon.get_canvas_item(), true, Rect2(-60.0, -60.0, 120.0, 120.0).grow(60.0 * (unit - 1.0)))
+		_ribbons.append(ribbon)
+	add_child(_ribbons[1])
+	add_child(_ribbons[0])
+	_paint_tails()
+
+
+func _paint_tails() -> void:
+	for tail in range(2):
+		_looks[tail].set_shader_parameter(&"line_color", FighterArt.outline_color(team_color))
+		_looks[tail].set_shader_parameter(&"fill_color", _cloth().darkened(0.24 * tail))
 
 
 ## Hands the cloth a shove, e.g. from a hit or a blast (world pixels per second).
@@ -71,7 +107,9 @@ func _process(delta: float) -> void:
 		_reset(knot, size)
 	_knot_world = knot
 	_simulate(minf(delta, 0.034), knot, size)
-	queue_redraw()
+	_pose_tails()
+	for ribbon in _ribbons:
+		ribbon.visible = true
 
 
 func _reset(knot: Vector2, size: float) -> void:
@@ -114,46 +152,10 @@ func _simulate(delta: float, knot: Vector2, size: float) -> void:
 		_previous[tail] = before
 
 
-func _draw() -> void:
-	if _tails.is_empty() or _knot_world == Vector2.INF:
-		return
-	var line: Color = FighterArt.outline_color(team_color)
+func _pose_tails() -> void:
 	var inverse: Transform2D = get_global_transform().affine_inverse()
-	for tail in [1, 0]:
-		var spine: PackedVector2Array = _smooth(inverse * _tails[tail])
-		_draw_ribbon(spine, line, FighterArt.OUTLINE * 0.8 * unit)
-		_draw_ribbon(spine, _cloth().darkened(0.24 * tail), 0.0)
-
-
-## Rounds the simulated chain off: two points per link on a curve through all of them.
-func _smooth(points: PackedVector2Array) -> PackedVector2Array:
-	var result: PackedVector2Array = PackedVector2Array()
-	var last: int = points.size() - 1
-	for index in range(last):
-		var before: Vector2 = points[maxi(index - 1, 0)]
-		var after: Vector2 = points[mini(index + 2, last)]
-		result.append(points[index])
-		result.append(points[index].cubic_interpolate(points[index + 1], before, after, 0.5))
-	result.append(points[last])
-	return result
-
-
-## Flat cloth: narrow at the knot, widening to an end cut on the slant. `grow` is the outline pass.
-func _draw_ribbon(spine: PackedVector2Array, color: Color, grow: float) -> void:
-	var count: int = spine.size()
-	var left: PackedVector2Array = PackedVector2Array()
-	var right: PackedVector2Array = PackedVector2Array()
-	for index in range(count):
-		var along: Vector2 = spine[mini(index + 1, count - 1)] - spine[maxi(index - 1, 0)]
-		along = along.normalized() if along.length_squared() > 0.0001 else Vector2.DOWN
-		var t: float = float(index) / float(count - 1)
-		var half: float = lerpf(TAIL_WIDTH.x, TAIL_WIDTH.y, sqrt(t)) * 0.5 * unit + grow
-		var side: Vector2 = along.orthogonal() * half
-		var cut: Vector2 = along * (TAIL_WIDTH.y * 0.45 * unit if index == count - 1 else 0.0)
-		var end: Vector2 = along * (grow if index == count - 1 else 0.0)
-		left.append(spine[index] + side + cut + end)
-		right.append(spine[index] - side - cut + end)
-	FighterArt.draw_strip(self, left, right, color)
+	for tail in range(2):
+		_looks[tail].set_shader_parameter(&"spine", inverse * _tails[tail])
 
 
 func _cloth() -> Color:

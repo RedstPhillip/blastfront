@@ -95,7 +95,7 @@ func _add_spherules(base: Vector2, normal: Vector2, tangent: Vector2) -> void:
 		_push_fan(_blob(at, normal, tangent, _rng.randf_range(0.7, 1.2), 1.0, 6), Color(0.18, 0.15, 0.17))
 
 
-func _maybe_add_lantern(chain: Array, decorations: Node2D) -> void:
+func _maybe_add_lantern(chain: Array, _decorations: Node2D) -> void:
 	if _beacon_count >= MAX_BEACONS:
 		return
 	var start: Vector2 = chain[0]["a"]
@@ -119,8 +119,8 @@ func _maybe_add_lantern(chain: Array, decorations: Node2D) -> void:
 	_push_quad(top + Vector2(-2.6, -4.0), top + Vector2(2.6, -4.0), top + Vector2(2.6, 0.5), top + Vector2(-2.6, 0.5), metal)
 	_push_quad(top + Vector2(-1.5, -3.2), top + Vector2(1.5, -3.2), top + Vector2(1.5, -0.4), top + Vector2(-1.5, -0.4), beacon_color.lightened(0.3))
 	var light: Vector2 = top + Vector2(0.0, -1.8)
-	decorations.add_child(_beacon_sprite(GLOW_TEXTURE, light, 0.55, Color(beacon_color.r, beacon_color.g, beacon_color.b, 0.95)))
-	decorations.add_child(_beacon_sprite(SOFT_TEXTURE, light, 0.12, Color(1.0, 0.8, 0.7, 1.0)))
+	_posts.add_child(_beacon_sprite(GLOW_TEXTURE, light, 0.55, Color(beacon_color.r, beacon_color.g, beacon_color.b, 0.95)))
+	_posts.add_child(_beacon_sprite(SOFT_TEXTURE, light, 0.12, Color(1.0, 0.8, 0.7, 1.0)))
 	_pennant_anchors.append(base + Vector2(0.0, -20.0))
 
 

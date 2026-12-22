@@ -16,6 +16,8 @@ const NOISE_TEXTURE: Texture2D = preload("res://assets/fx/noise_fbm.png")
 const GLOW_TEXTURE: Texture2D = preload("res://assets/fx/glow.png")
 const SOFT_TEXTURE: Texture2D = preload("res://assets/fx/soft_circle.png")
 const MAX_LANTERNS: int = 7
+## Below the fighters' limbs (-1), above the ruins and the backdrop.
+const POST_Z: int = -2
 const LANTERN_MIN_CHAIN: float = 130.0
 const TOP_NORMAL_THRESHOLD: float = -0.55
 const BOTTOM_NORMAL_THRESHOLD: float = 0.6
@@ -69,6 +71,11 @@ var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _verts: PackedVector2Array = PackedVector2Array()
 var _colors: PackedColorArray = PackedColorArray()
 var _uvs: PackedVector2Array = PackedVector2Array()
+## Lantern posts and beacons with their glow: they stand behind the fighters, the grass in front of them.
+var _posts: Node2D = null
+var _post_verts: PackedVector2Array = PackedVector2Array()
+var _post_colors: PackedColorArray = PackedColorArray()
+var _post_uvs: PackedVector2Array = PackedVector2Array()
 var _soil_verts: PackedVector2Array = PackedVector2Array()
 var _soil_uvs: PackedVector2Array = PackedVector2Array()
 
@@ -130,6 +137,10 @@ func _build() -> void:
 	decorations.name = "Decorations"
 	decorations.z_index = 1
 	add_child(decorations)
+	_posts = Node2D.new()
+	_posts.name = "Posts"
+	_posts.z_index = POST_Z
+	add_child(_posts)
 	for body in map_root.find_children("*", "StaticBody2D", true, false):
 		for child in body.get_children():
 			var polygon: Polygon2D = child as Polygon2D
@@ -138,6 +149,7 @@ func _build() -> void:
 			_skin_polygon(polygon, decorations)
 	_commit_soil(decorations)
 	_commit_mesh(decorations)
+	_commit_posts()
 
 
 func _skin_polygon(polygon: Polygon2D, decorations: Node2D) -> void:
@@ -165,7 +177,9 @@ func _skin_polygon(polygon: Polygon2D, decorations: Node2D) -> void:
 	for chain in _chains(edges, &"top"):
 		_add_soil_band(chain, world_points)
 		_decorate_top_chain(chain, decorations)
+		var grass_end: int = _verts.size()
 		_maybe_add_lantern(chain, decorations)
+		_move_to_posts(grass_end)
 	for chain in _chains(edges, &"bottom"):
 		_decorate_bottom_chain(chain, bounds)
 
@@ -293,7 +307,7 @@ func _maybe_add_lantern(chain: Array, decorations: Node2D) -> void:
 	var lamp: Vector2 = arm_end + Vector2(0.0, 8.0)
 	_push_quad(lamp + Vector2(-4.4, -6.0), lamp + Vector2(4.4, -6.0), lamp + Vector2(3.6, 6.0), lamp + Vector2(-3.6, 6.0), post_color)
 	_push_quad(lamp + Vector2(-2.8, -4.2), lamp + Vector2(2.8, -4.2), lamp + Vector2(2.2, 4.4), lamp + Vector2(-2.2, 4.4), lantern_color.lightened(0.45))
-	decorations.add_child(_glow_sprite(GLOW_TEXTURE, lamp, Vector2(1.0, 1.0), Color(lantern_color.r, lantern_color.g, lantern_color.b, 0.85)))
+	_posts.add_child(_glow_sprite(GLOW_TEXTURE, lamp, Vector2(1.0, 1.0), Color(lantern_color.r, lantern_color.g, lantern_color.b, 0.85)))
 	decorations.add_child(_glow_sprite(SOFT_TEXTURE, base + Vector2(0.0, -2.0), Vector2(2.2, 0.5), Color(lantern_color.r, lantern_color.g, lantern_color.b, 0.38)))
 
 
@@ -455,6 +469,25 @@ func _push_tri(a: Vector2, b: Vector2, c: Vector2, ca: Color, cb: Color, cc: Col
 
 func _commit_mesh(decorations: Node2D) -> void:
 	_add_detail_mesh(decorations, "GrassMesh", _grass_material)
+
+
+## Takes everything pushed since `from` out of the grass mesh and into the one behind the fighters.
+func _move_to_posts(from: int) -> void:
+	if _verts.size() == from:
+		return
+	_post_verts.append_array(_verts.slice(from))
+	_post_colors.append_array(_colors.slice(from))
+	_post_uvs.append_array(_uvs.slice(from))
+	_verts.resize(from)
+	_colors.resize(from)
+	_uvs.resize(from)
+
+
+func _commit_posts() -> void:
+	_verts = _post_verts
+	_colors = _post_colors
+	_uvs = _post_uvs
+	_add_detail_mesh(_posts, "PostMesh", null)
 
 
 ## Everything pushed with _push_tri as one mesh under `decorations` (nothing when nothing was pushed).

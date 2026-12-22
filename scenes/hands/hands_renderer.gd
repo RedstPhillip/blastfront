@@ -5,10 +5,12 @@ class_name HandsRenderer
 
 @export var upper_len: float = GameSettings.ARM_UPPER_LENGTH
 @export var lower_len: float = GameSettings.ARM_LOWER_LENGTH
-@export var col_arm: Color = GameSettings.DEFAULT_LIMB_COLOR
+@export var col_arm: Color = GameSettings.DEFAULT_LIMB_COLOR:
+	set(value):
+		col_arm = value
+		_posed.clear()
 @export var shoulder_y: float = GameSettings.ARM_SHOULDER_Y
 @export var shoulder_spread: float = GameSettings.ARM_SHOULDER_SPREAD
-@export var bezier_pts: int = GameSettings.ARM_BEZIER_POINTS
 @export var guard_hand_x: float = GameSettings.ARM_GUARD_HAND_X
 @export var guard_hand_y: float = GameSettings.ARM_GUARD_HAND_Y
 @export var guard_follow_x: float = GameSettings.ARM_GUARD_FOLLOW_X
@@ -38,7 +40,9 @@ var _guard_elbow: Vector2 = Vector2.ZERO
 var _guard_side: float = -1.0
 var _guard_hand_world_current: Vector2 = Vector2.ZERO
 var _has_guard_hand_pose: bool = false
-var _drawn_pose: PackedVector2Array = PackedVector2Array()
+var _posed: PackedVector2Array = PackedVector2Array()
+var _guard_arm: FighterLimb = null
+var _gun_arm: FighterLimb = null
 
 
 func _ready() -> void:
@@ -47,9 +51,11 @@ func _ready() -> void:
 	_shield = get_node_or_null(shield_path) as Sprite2D
 	_shield_visual_root = get_node_or_null(shield_visual_root_path) as Node2D
 
-	var mat: CanvasItemMaterial = CanvasItemMaterial.new()
-	mat.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
-	material = mat
+	# Both arms lie under the shield, the gun arm over the other one.
+	_guard_arm = FighterLimb.create(FighterLimb.End.GLOVE)
+	add_child(_guard_arm, false, Node.INTERNAL_MODE_FRONT)
+	_gun_arm = FighterLimb.create(FighterLimb.End.GLOVE)
+	add_child(_gun_arm, false, Node.INTERNAL_MODE_FRONT)
 
 	if _shield != null:
 		var shield_mat: CanvasItemMaterial = CanvasItemMaterial.new()
@@ -85,25 +91,13 @@ func clear_shield_item() -> void:
 
 func _process(delta: float) -> void:
 	_update_pose(delta)
-	# The arms are retained draw commands: only rebuild them when the pose actually moved.
 	var pose: PackedVector2Array = PackedVector2Array([_gun_shoulder, _gun_elbow, _gun_hand, _guard_shoulder, _guard_elbow, _guard_hand])
-	if pose != _drawn_pose:
-		_drawn_pose = pose
-		queue_redraw()
-
-
-func _draw() -> void:
-	if _p == null or _gun == null:
-		return
-
-	var gun_arm: PackedVector2Array = _arm_points(_gun_shoulder, _gun_elbow, _gun_hand)
-	var guard_arm: PackedVector2Array = _arm_points(_guard_shoulder, _guard_elbow, _guard_hand)
-	var line: Color = FighterArt.outline_color(col_arm)
-	var fill: Color = FighterArt.limb_color(col_arm)
-	for arm in [guard_arm, gun_arm]:
-		FighterArt.draw_limb(self, arm, FighterArt.ARM_WIDTH, line, FighterArt.OUTLINE)
-		FighterArt.draw_limb(self, arm, FighterArt.ARM_WIDTH, fill if arm == gun_arm else fill.darkened(0.22))
-		FighterArt.draw_glove(self, arm[arm.size() - 1], arm[arm.size() - 3], col_arm)
+	if pose != _posed:
+		_posed = pose
+		_gun_arm.set_look(col_arm, 0.0)
+		_gun_arm.pose(_gun_shoulder, _gun_elbow, _gun_hand)
+		_guard_arm.set_look(col_arm, 0.22)
+		_guard_arm.pose(_guard_shoulder, _guard_elbow, _guard_hand)
 
 
 func _update_pose(delta: float) -> void:
@@ -182,15 +176,6 @@ func _clamp_to_reach(shoulder: Vector2, hand: Vector2, max_dist: float) -> Vecto
 	var v: Vector2 = hand - shoulder
 	var d: float = v.length()
 	return shoulder + v / d * max_dist if d > max_dist and d > GameSettings.PLAYER_MIN_VECTOR_LENGTH_SQUARED else hand
-
-
-func _arm_points(p0: Vector2, p1: Vector2, p2: Vector2) -> PackedVector2Array:
-	var pts: PackedVector2Array = PackedVector2Array()
-	for i in range(bezier_pts + 1):
-		var t: float = float(i) / bezier_pts
-		var mt: float = 1.0 - t
-		pts.append(mt * mt * p0 + 2.0 * mt * t * p1 + t * t * p2)
-	return pts
 
 
 func _two_bone_ik(shoulder: Vector2, hand: Vector2, l1: float, l2: float, side: float) -> Vector2:

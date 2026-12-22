@@ -298,7 +298,6 @@ const DEFAULT_LIMB_COLOR: Color = Color8(238, 130, 238, 255)
 
 const LEG_UPPER_LENGTH: float = 9.75
 const LEG_LOWER_LENGTH: float = 9.0
-const LEG_BEZIER_POINTS: int = 10
 const LEG_KNEE_SMOOTH: float = 8.0
 const LEG_WALL_HIP_X: float = 8.5
 const LEG_WALL_FOOT_X: float = 15.5
@@ -314,7 +313,6 @@ const ARM_UPPER_LENGTH: float = 12.5
 const ARM_LOWER_LENGTH: float = 12.0
 const ARM_SHOULDER_Y: float = -2.0
 const ARM_SHOULDER_SPREAD: float = 6.75
-const ARM_BEZIER_POINTS: int = 10
 const ARM_GUARD_HAND_X: float = 30.0
 const ARM_GUARD_HAND_Y: float = 6.5
 const ARM_GUARD_FOLLOW_X: float = 4.0

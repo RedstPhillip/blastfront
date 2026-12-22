@@ -78,6 +78,11 @@ static func draw_strip(canvas: CanvasItem, left: PackedVector2Array, right: Pack
 
 
 static func draw_glove(canvas: CanvasItem, at: Vector2, wrist: Vector2, team: Color, unit: float = 1.0) -> void:
+	draw_glove_cloth(canvas, at, wrist, team, unit)
+	draw_glove_shine(canvas, at, team, unit)
+
+
+static func draw_glove_cloth(canvas: CanvasItem, at: Vector2, wrist: Vector2, team: Color, unit: float = 1.0) -> void:
 	var trim: Color = trim_color(team)
 	var line: Color = outline_color(team)
 	var back: Vector2 = (wrist - at).normalized() if wrist.distance_squared_to(at) > 0.0001 else Vector2.UP
@@ -87,7 +92,11 @@ static func draw_glove(canvas: CanvasItem, at: Vector2, wrist: Vector2, team: Co
 	canvas.draw_line(cuff - side * 3.9 * unit, cuff + side * 3.9 * unit, line, 4.4 * unit, true)
 	canvas.draw_circle(at, GLOVE_RADIUS * unit, trim, true, -1.0, true)
 	canvas.draw_line(cuff - side * 2.8 * unit, cuff + side * 2.8 * unit, team.darkened(0.3), 2.0 * unit, true)
-	canvas.draw_circle(at + Vector2(-0.8, -1.1) * unit, GLOVE_RADIUS * 0.42 * unit, trim.lightened(0.55), true, -1.0, true)
+
+
+## The lit spot stays on the upper left, however the hand turns.
+static func draw_glove_shine(canvas: CanvasItem, at: Vector2, team: Color, unit: float = 1.0) -> void:
+	canvas.draw_circle(at + Vector2(-0.8, -1.1) * unit, GLOVE_RADIUS * 0.42 * unit, trim_color(team).lightened(0.55), true, -1.0, true)
 
 
 ## `pitch` turns the boot around the ankle (toes down is positive); `facing` is the side its toes point to.

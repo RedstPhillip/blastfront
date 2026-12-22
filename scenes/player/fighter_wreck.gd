@@ -43,8 +43,8 @@ var _pivot: Node2D = null
 var _body: Sprite2D = null
 var _material: ShaderMaterial = null
 var _headband: FighterHeadband = null
-var _behind: Node2D = null
-var _front: Node2D = null
+## Legs, far arm and near arm, in the order of ANCHORS.
+var _limbs: Array[FighterLimb] = []
 var _joints: Array[PackedVector2Array] = []
 var _joints_before: Array[PackedVector2Array] = []
 
@@ -66,7 +66,9 @@ func setup(body: Sprite2D, gun: WeaponExtensionVisuals, team: Color, facing: flo
 	_query.shape = _shape
 	_query.collision_mask = WORLD_MASK
 
-	_behind = _make_canvas()
+	_add_limb(FighterLimb.End.BOOT, 0.18)
+	_add_limb(FighterLimb.End.BOOT, 0.18)
+	_add_limb(FighterLimb.End.GLOVE, 0.18)
 	_pivot = Node2D.new()
 	add_child(_pivot)
 	_body = Sprite2D.new()
@@ -93,9 +95,7 @@ func setup(body: Sprite2D, gun: WeaponExtensionVisuals, team: Color, facing: flo
 	face.look_target = Vector2(facing * 0.5, 0.0)
 	_pivot.add_child(face)
 	face.set_expression(PlayerFace.Mood.KNOCKED_OUT, INF)
-	_front = _make_canvas()
-	_behind.draw.connect(_draw_limbs.bind(_behind, [0, 1, 2]))
-	_front.draw.connect(_draw_limbs.bind(_front, [3]))
+	_add_limb(FighterLimb.End.GLOVE, 0.0)
 	if gun != null:
 		var held: Transform2D = gun.global_transform
 		var holder: Node2D = _add_loose(held * WeaponExtensionVisuals.ART_OFFSET, held.x.angle())
@@ -115,7 +115,8 @@ func wear(loadout: ArmorLoadout, hand: Vector2) -> void:
 		_pivot.add_child(ArmorArtView.create(vest, _team, ArmorVisualRoot.IN_GAME_OUTLINE))
 	var boots: ArmorItemData = loadout.get_equipped_item(ArmorItemData.CATEGORY_BOOTS)
 	if boots != null:
-		for _foot in range(2):
+		for foot in range(2):
+			_limbs[foot].show_tip(false)
 			var boot: Node2D = Node2D.new()
 			boot.scale = Vector2(_facing, 1.0)
 			boot.add_child(ArmorArtView.create(boots, _team, ArmorVisualRoot.IN_GAME_OUTLINE))
@@ -188,8 +189,7 @@ func _physics_process(delta: float) -> void:
 		if _body.flip_h:
 			local.x = -local.x
 		_material.set_shader_parameter(&"light_dir", local)
-	_behind.queue_redraw()
-	_front.queue_redraw()
+	_pose_limbs()
 
 
 func _move_body(delta: float) -> void:
@@ -307,31 +307,18 @@ func _move_limbs(delta: float) -> void:
 		_joints_before[limb] = before
 
 
-func _make_canvas() -> Node2D:
-	var canvas: Node2D = Node2D.new()
-	var unshaded: CanvasItemMaterial = CanvasItemMaterial.new()
-	unshaded.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
-	canvas.material = unshaded
-	add_child(canvas)
-	return canvas
+func _pose_limbs() -> void:
+	var inverse: Transform2D = get_global_transform().affine_inverse()
+	for index in range(_limbs.size()):
+		var chain: PackedVector2Array = inverse * _joints[index]
+		_limbs[index].pose(chain[0], chain[1], chain[2])
+		if index < 2:
+			var along: float = (chain[2] - chain[1]).angle() - PI * 0.5
+			_limbs[index].pose_boot(chain[2], _facing, along * _facing)
 
 
-func _draw_limbs(canvas: Node2D, limbs: Array) -> void:
-	if _joints.is_empty():
-		return
-	var line: Color = FighterArt.outline_color(_team)
-	var fill: Color = FighterArt.limb_color(_team)
-	for limb in limbs:
-		var chain: PackedVector2Array = canvas.get_global_transform().affine_inverse() * _joints[limb]
-		var points: PackedVector2Array = FighterArt.curve(chain[0], chain[1], chain[2])
-		var widths: Vector2 = FighterArt.LEG_WIDTH if limb < 2 else FighterArt.ARM_WIDTH
-		FighterArt.draw_limb(canvas, points, widths, line, FighterArt.OUTLINE)
-		FighterArt.draw_limb(canvas, points, widths, fill if limb == 3 else fill.darkened(0.18))
-		var end: Vector2 = points[points.size() - 1]
-		if limb < 2:
-			if not _boots.is_empty():
-				continue
-			var along: float = (end - points[points.size() - 3]).angle() - PI * 0.5
-			FighterArt.draw_boot(canvas, end, _facing, along * _facing, _team)
-		else:
-			FighterArt.draw_glove(canvas, end, points[points.size() - 3], _team)
+func _add_limb(end: FighterLimb.End, shade: float) -> void:
+	var limb: FighterLimb = FighterLimb.create(end)
+	limb.set_look(_team, shade)
+	add_child(limb)
+	_limbs.append(limb)

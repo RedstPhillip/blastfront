@@ -5,8 +5,10 @@ class_name LegRenderer
 
 @export var upper_len: float = GameSettings.LEG_UPPER_LENGTH
 @export var lower_len: float = GameSettings.LEG_LOWER_LENGTH
-@export var col_leg: Color = GameSettings.DEFAULT_LIMB_COLOR
-@export var bezier_pts: int = GameSettings.LEG_BEZIER_POINTS
+@export var col_leg: Color = GameSettings.DEFAULT_LIMB_COLOR:
+	set(value):
+		col_leg = value
+		_posed.clear()
 @export var knee_smooth: float = GameSettings.LEG_KNEE_SMOOTH
 @export var wall_hip_x: float = GameSettings.LEG_WALL_HIP_X
 @export var wall_foot_x: float = GameSettings.LEG_WALL_FOOT_X
@@ -22,29 +24,32 @@ const PITCH_LIMIT: float = 0.75
 var show_boots: bool = true:
 	set(value):
 		show_boots = value
-		queue_redraw()
+		for leg in _legs:
+			leg.show_tip(value)
 
 var _p: Player
 var _knee_dir_smoothed: float = 1.0
 var _last_knee_source_dir: float = 0.0
 var _rendered_foot_l: Vector2 = Vector2.ZERO
 var _rendered_foot_r: Vector2 = Vector2.ZERO
-var _drawn_pose: PackedVector2Array = PackedVector2Array()
+var _posed: PackedVector2Array = PackedVector2Array()
+var _legs: Array[FighterLimb] = []
 var _facing: float = 1.0
 var _pitch: Vector2 = Vector2.ZERO
 
 
 func _ready() -> void:
 	_p = get_node_or_null(player_path) as Player
-	var mat: CanvasItemMaterial = CanvasItemMaterial.new()
-	mat.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
-	material = mat
+	for _index in range(2):
+		var leg: FighterLimb = FighterLimb.create(FighterLimb.End.BOOT)
+		leg.show_tip(show_boots)
+		add_child(leg)
+		_legs.append(leg)
 
 
 func _process(delta: float) -> void:
 	if _p == null:
 		return
-	# The legs are retained draw commands: only rebuild them when the pose actually moved.
 	var points: Dictionary = get_rendered_leg_points()
 	if signf(_p.last_dir) != 0.0:
 		_facing = signf(_p.last_dir)
@@ -53,28 +58,20 @@ func _process(delta: float) -> void:
 		points["hip_l"], points["foot_l"], points["hip_r"], points["foot_r"],
 		Vector2(_knee_dir_smoothed, _facing), Vector2(_pitch.x, 0.0), Vector2(_pitch.y, 0.0),
 	])
-	if pose != _drawn_pose:
-		_drawn_pose = pose
-		queue_redraw()
+	if pose != _posed:
+		_posed = pose
+		_pose_legs()
 
 
-func _draw() -> void:
-	if _p == null or _drawn_pose.size() < 7:
-		return
-	var line: Color = FighterArt.outline_color(col_leg)
-	var fill: Color = FighterArt.limb_color(col_leg)
-	var legs: Array[PackedVector2Array] = [
-		_leg_points(_drawn_pose[0], _drawn_pose[1], _drawn_pose[4].x),
-		_leg_points(_drawn_pose[2], _drawn_pose[3], _drawn_pose[4].x),
-	]
+func _pose_legs() -> void:
 	for index in range(2):
+		var hip: Vector2 = _posed[index * 2]
+		var foot: Vector2 = _posed[index * 2 + 1]
 		# The far leg sits a little in the shade.
 		var far: bool = (index == 0) == (_facing > 0.0)
-		var leg: PackedVector2Array = legs[index]
-		FighterArt.draw_limb(self, leg, FighterArt.LEG_WIDTH, line, FighterArt.OUTLINE)
-		FighterArt.draw_limb(self, leg, FighterArt.LEG_WIDTH, fill.darkened(0.22) if far else fill)
-		if show_boots:
-			FighterArt.draw_boot(self, leg[leg.size() - 1] + BOOT_OFFSET, _facing, _drawn_pose[5 + index].x, col_leg)
+		_legs[index].set_look(col_leg, 0.22 if far else 0.0)
+		_legs[index].pose(hip, _two_bone_ik(hip, foot, upper_len, lower_len, _posed[4].x), foot)
+		_legs[index].pose_boot(foot + BOOT_OFFSET, _facing, _posed[5 + index].x)
 
 
 ## Toes point down on a lifted foot and in the air, and up while braking into a slide.
@@ -167,16 +164,6 @@ func _get_wall_dir() -> float:
 		return 0.0
 	var wall_normal_x: float = _p.get_wall_normal().x
 	return -signf(wall_normal_x) if absf(wall_normal_x) > 0.0 else 0.0
-
-
-func _leg_points(hip: Vector2, foot: Vector2, side: float) -> PackedVector2Array:
-	var knee: Vector2 = _two_bone_ik(hip, foot, upper_len, lower_len, side)
-	var pts: PackedVector2Array = PackedVector2Array()
-	for i in range(bezier_pts + 1):
-		var t: float = float(i) / bezier_pts
-		var mt: float = 1.0 - t
-		pts.append(mt * mt * hip + 2.0 * mt * t * knee + t * t * foot)
-	return pts
 
 
 func _two_bone_ik(hip: Vector2, foot: Vector2, l1: float, l2: float, side: float) -> Vector2:
