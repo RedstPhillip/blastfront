@@ -234,7 +234,12 @@ func _build_script() -> void:
 				_at(4.33 + i * 0.05, "shot", "jump_%02d" % (5 + i))
 			for i in range(9):
 				_at(4.55 + i * 0.06, "shot", "jump_%02d" % (9 + i))
-			_at(5.40, "quit")
+			_at(5.5, "call", func():
+				var p = get_first_node_in_group(&"game_world").get_player_by_slot(1)
+				p.play_dash_shockwave_feedback(p.global_position + Vector2(0.0, p.hover_dist - 2.0), 1.0))
+			for i in range(3):
+				_at(5.54 + i * 0.07, "shot", "wave_%02d" % i)
+			_at(5.8, "quit")
 		"banner_look":
 			# The announcer's letters: the first round's intro and countdown, then a point won, frame by frame.
 			_at(0.3, "call", func(): root.get_node("NetworkSession").start_bot_duel(); _main.start_game())
@@ -2019,10 +2024,10 @@ func _build_script() -> void:
 				g._game_sync.get_module(&"combat").apply_hit(2, 1, 0, 999)
 				var state: Dictionary = root.get_node("OnlineMatch").build_state()
 				_kc_check("host names the kill and broadcasts it", root.get_node("OnlineMatch").phase == &"kill_banner" and str((state.get("last_kill", {}) as Dictionary).get("label", "")) == "Slam", str(state.get("last_kill", {}))))
-			_at(38.7, "call", func():
+			_at(39.2, "call", func():
 				_kc_check("host replays its own kill", _kc_cam().is_playing() and str(_kc_cam().last_decision.get("label", "")) == "Slam")
 				_kc_check("online the world keeps real time (time_scale %.2f)" % Engine.time_scale, Engine.time_scale == 1.0))
-			_at(40.6, "call", func(): _kc_banner_check("host"))
+			_at(41.1, "call", func(): _kc_banner_check("host"))
 			# Client side: the host's kill arrives in the match state; the client replays it from its own record.
 			_at(41.4, "call", func():
 				root.get_node("NetworkSession").mode = &"client"
@@ -2031,20 +2036,20 @@ func _build_script() -> void:
 				root.get_node("OnlineMatch")._apply_state({"phase": "kill_banner", "last_winner_slot": 2, "set_kills": {1: 0, 2: 2}, "match_points": {1: 0, 2: 1},
 					"last_kill": {"label": "Ricochet · Bouncy Bullets MK III", "highlight": true, "victim": 1, "killer": 2}})
 				_kc_marks["client_banner_frame"] = _kc_frames)
-			_at(41.95, "call", func(): _kc_check("client replays the host's kill under the host's name", _kc_cam().is_playing() and str(_kc_cam().last_decision.get("label", "")) == "Ricochet · Bouncy Bullets MK III" and int(_kc_cam().last_decision.get("tier", -1)) == 1))
-			_at(43.6, "call", func():
+			_at(42.45, "call", func(): _kc_check("client replays the host's kill under the host's name", _kc_cam().is_playing() and str(_kc_cam().last_decision.get("label", "")) == "Ricochet · Bouncy Bullets MK III" and int(_kc_cam().last_decision.get("tier", -1)) == 1))
+			_at(44.2, "call", func():
 				var runs: Array = _kc_marks.get("runs", [])
 				var last: Dictionary = runs[-1] if not runs.is_empty() else {}
 				var after: float = (float(last.get("end_frame", 1e9)) - float(_kc_marks["client_banner_frame"])) / 60.0
-				_kc_check("client replay over inside the banner (%.2f s after the state)" % after, not _kc_cam().is_playing() and after <= 1.9)
+				_kc_check("client replay over inside the banner (%.2f s after the state)" % after, not _kc_cam().is_playing() and after <= 2.5)
 				root.get_node("OnlineMatch")._apply_state({"phase": "playing_set", "set_kills": {1: 0, 2: 0}}))
-			_at(44.0, "call", func():
+			_at(44.6, "call", func():
 				var session = root.get_node("NetworkSession")
 				session._match_active = false
 				session.mode = &"bot"
 				root.get_node("OnlineMatch").phase = &"locker"
 				_kc_report())
-			_at(44.2, "quit")
+			_at(44.8, "quit")
 		"killcam_cost":
 			# What the kill cam costs during a round: record() timed directly, and the frame time of a hard-bot
 			# duel (kill cam Off, so no replays) with the idle puppets present, freed, and present again.
@@ -4312,7 +4317,7 @@ func _kc_watch() -> void:
 	_kc_was_playing = playing
 	if playing:
 		_kc_marks["min_scale"] = minf(float(_kc_marks.get("min_scale", 1.0)), Engine.time_scale)
-	if playing and _kc_marks.get("late_skip", false) == true and float(kc._since_trigger) > 2.1:
+	if playing and _kc_marks.get("late_skip", false) == true and float(kc._since_trigger) > 2.7:
 		_kc_marks["late_skip"] = false
 		_push_action("ui_cancel")
 		_kc_marks["late_skip_result"] = "kept playing" if kc.is_playing() else "stopped"
@@ -4349,7 +4354,7 @@ func _kc_kill(killer_slot: int, victim_slot: int, extra: Dictionary = {}) -> voi
 	g.spawn_projectile(shot, from)
 
 
-## The last kill banner (set flow) lasted no longer than today's and the replay was over before it ended.
+## The last kill banner (set flow) lasted no longer than POINT_TRANSITION_SECONDS and the replay was over before it ended.
 func _kc_banner_check(label: String) -> void:
 	var start: int = -1
 	var end: int = -1
@@ -4363,18 +4368,18 @@ func _kc_banner_check(label: String) -> void:
 		_kc_check("%s: banner seen" % label, false, str(_kc_phase_frames))
 		return
 	var seconds: float = float(end - start) / 60.0
-	_kc_check("%s: banner %.2f s (today 1.90)" % [label, seconds], seconds <= 1.9 + 0.04)
+	_kc_check("%s: banner %.2f s (at most 2.50)" % [label, seconds], seconds <= 2.5 + 0.04)
 	_kc_replay_inside(label, start, end)
 
 
-## First-to-N duel: the fighter came back no later than today's 1.9 s after going down, replay over by then.
+## First-to-N duel: the fighter came back no later than POINT_TRANSITION_SECONDS after going down, replay over by then.
 func _kc_respawn_check(label: String) -> void:
 	if _kc_respawns.is_empty():
 		_kc_check("%s: respawn seen" % label, false)
 		return
 	var last: Array = _kc_respawns[-1]
 	var seconds: float = float(int(last[2]) - int(last[1])) / 60.0
-	_kc_check("%s: next round after %.2f s (today 1.90)" % [label, seconds], seconds <= 1.9 + 0.06)
+	_kc_check("%s: next round after %.2f s (at most 2.50)" % [label, seconds], seconds <= 2.5 + 0.06)
 	_kc_replay_inside(label, int(last[1]), int(last[2]))
 
 

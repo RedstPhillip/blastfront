@@ -88,15 +88,14 @@ func _build() -> void:
 				"color": Color(_tint.lerp(Color.WHITE, 0.6), 0.75), "additive": true})
 			_track(0.4)
 		&"dash_shockwave":
-			FxLib.ring(self, Color(_tint.lerp(Color.WHITE, 0.55), 0.85), 16.0, GameSettings.PLAYER_DASH_SHOCKWAVE_RADIUS * 2.0, 0.3)
-			FxLib.ring(self, Color(1, 1, 1, 0.35), 8.0, GameSettings.PLAYER_DASH_SHOCKWAVE_RADIUS * 1.4, 0.22, false)
+			# One low wave running out over the floor, as far as it throws.
+			FxLib.ring(self, Color(_tint.lerp(Color.WHITE, 0.55), 0.7), 16.0, GameSettings.PLAYER_DASH_SHOCKWAVE_RADIUS * 2.0 * _power, 0.3, true, 3, 0.16)
 			_emit({"amount": 10, "lifetime": 0.45, "direction": Vector2.RIGHT, "spread": 180.0,
 				"speed": Vector2(90.0, 220.0), "gravity": Vector2(0, -20), "size": Vector2(0.22, 0.4), "curve": &"puff",
 				"color": WorldConditions.dust_color, "damping": Vector2(220, 340), "radius": 8.0})
 			_emit({"texture": FxLib.TEX_SPARK, "amount": 10, "lifetime": 0.24, "direction": Vector2(_direction.x, -0.2),
 				"spread": 60.0, "speed": Vector2(200.0, 380.0), "gravity": Vector2(0, 300), "size": Vector2(0.3, 0.5),
 				"align": true, "color": Color(_tint.lerp(Color.WHITE, 0.5), 0.9), "additive": true})
-			FxLib.glow_flash(self, Color(_tint.lerp(Color.WHITE, 0.5), 0.45), GameSettings.PLAYER_DASH_SHOCKWAVE_RADIUS * 2.2, 0.2)
 			_track(0.5)
 		&"slide":
 			# Grit sprayed ahead of the sliding feet and a low dust wash behind.

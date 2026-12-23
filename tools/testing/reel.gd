@@ -29,7 +29,8 @@ func _build_script() -> void:
 		if OS.has_environment("REEL_HP"):
 			_at(_reel_from, "call", func():
 				for slot in [1, 2]:
-					_stress_game().get_player_by_slot(slot).health_component.health = _env("REEL_HP", "100").to_int())
+					if _stress_game() != null:
+						_stress_game().get_player_by_slot(slot).health_component.health = _env("REEL_HP", "100").to_int())
 		_at(0.1, "call", func():
 			var settings = root.get_node("UserSettings")
 			settings.set_value(&"progress_bot_world", _env("BF_WORLD", "verdant"))

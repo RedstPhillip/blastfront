@@ -123,7 +123,7 @@ Pillow (`ImageChops.difference`) when a change should be pixel-identical.
   match-winning replay with its hold and a late skip it ignores; kill names from notes ("Ricochet · Bouncy
   Bullets MK III", "Slam · Over the edge", "Sniper · 740 px"...); the sandbox never records; a faked hosted
   set (the host names the kill in `OnlineMatch.last_kill`) and the client replaying the host's kill. Checks
-  that no banner runs longer than today's 1.9 s, that every replay is over before the next round and that
+  that no banner runs longer than its 2.5 s, that every replay is over before the next round and that
   `Engine.time_scale` is exactly 1 afterwards; prints `KILLCAM PASS/FAIL` lines and a total), `killcam_look`
   (render: a ricochet off a test floor, a 650 px sniper kill and the match-winning kill with its hold behind
   the results, shot frame by frame as `kc_ricochet_*`, `kc_sniper_*`, `kc_match_*`), `killcam_cost` (headless:

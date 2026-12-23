@@ -265,8 +265,8 @@ static func fireball(parent: Node, size: float, duration: float, z: int = 2) -> 
 	return sprite
 
 
-## Anti-aliased expanding shock ring.
-static func ring(parent: Node, color: Color, start_size: float, end_size: float, duration: float, additive: bool = true, z: int = 3) -> Sprite2D:
+## Anti-aliased expanding shock ring; `flat` below 1 lays it down on the floor.
+static func ring(parent: Node, color: Color, start_size: float, end_size: float, duration: float, additive: bool = true, z: int = 3, flat: float = 1.0) -> Sprite2D:
 	var sprite: Sprite2D = Sprite2D.new()
 	sprite.texture = TEX_RING
 	if additive:
@@ -274,11 +274,11 @@ static func ring(parent: Node, color: Color, start_size: float, end_size: float,
 	sprite.modulate = color
 	sprite.z_index = z
 	var texture_size: float = float(TEX_RING.get_width())
-	sprite.scale = Vector2.ONE * (start_size / texture_size)
+	sprite.scale = Vector2(1.0, flat) * (start_size / texture_size)
 	parent.add_child(sprite)
 	# A ring that crawls through slowed time would hang over the fight for seconds.
 	var tween: Tween = sprite.create_tween().set_parallel(true).set_speed_scale(maxf(spawn_time_scale, 0.7))
-	tween.tween_property(sprite, "scale", Vector2.ONE * (end_size / texture_size), duration).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+	tween.tween_property(sprite, "scale", Vector2(1.0, flat) * (end_size / texture_size), duration).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
 	tween.tween_property(sprite, "modulate:a", 0.0, duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tween.chain().tween_callback(sprite.queue_free)
 	return sprite
