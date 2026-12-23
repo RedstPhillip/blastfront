@@ -7,9 +7,7 @@ extends Control
 ## sits on the arena. TAB / Back pins it open (and folds it again); the pin outlasts the match. Completed orders send their points hopping into the
 ## counter. Outside a match (the intermission) it is always open.
 
-const WIDTH: float = 284.0
 const LINE_HEIGHT: float = 26.0
-const ROW_HEIGHT: float = 26.0
 const MINI_BAR: Vector2 = Vector2(30.0, 4.0)
 const OPEN_ON_SET_START: float = 5.0
 const OPEN_ON_RESULT: float = 3.2
@@ -20,6 +18,10 @@ const FAILED_COLOR: Color = UiStyle.DANGER
 static var pinned: bool = false
 
 var always_open: bool = false
+## The match's sizes; the set summary has room for bigger rows.
+var width: float = 284.0
+var row_height: float = 26.0
+var text_size: int = 13
 
 var _quests: Array[Dictionary] = []
 var _states: Dictionary = {}
@@ -121,9 +123,9 @@ func _ratio(quest: Dictionary) -> float:
 
 func _update_size() -> void:
 	var rows: int = maxi(_quests.size(), 1)
-	var height: float = LINE_HEIGHT + 8.0 + float(rows) * ROW_HEIGHT
-	custom_minimum_size = Vector2(WIDTH, height if always_open else LINE_HEIGHT)
-	size = Vector2(WIDTH, height)
+	var height: float = LINE_HEIGHT + 8.0 + float(rows) * row_height
+	custom_minimum_size = Vector2(width, height if always_open else LINE_HEIGHT)
+	size = Vector2(width, height)
 	_canvas.size = size
 
 
@@ -181,8 +183,8 @@ func _on_reward_awarded(amount: int, reason: String) -> void:
 	for index in range(_quests.size()):
 		if str(_quests[index].get("title", "")) != reason:
 			continue
-		var row_y: float = LINE_HEIGHT + 8.0 + float(index) * ROW_HEIGHT + ROW_HEIGHT * 0.45
-		var from: Vector2 = get_global_transform_with_canvas() * Vector2(WIDTH - 18.0, row_y)
+		var row_y: float = LINE_HEIGHT + 8.0 + float(index) * row_height + row_height * 0.45
+		var from: Vector2 = get_global_transform_with_canvas() * Vector2(width - 18.0, row_y)
 		HudRewardFlight.launch_from_screen(from, amount)
 		return
 
@@ -191,35 +193,37 @@ func _on_reward_awarded(amount: int, reason: String) -> void:
 
 func _draw_tracker() -> void:
 	var open: float = _open * _open * (3.0 - 2.0 * _open)
-	var rows_height: float = float(maxi(_quests.size(), 1)) * ROW_HEIGHT
+	var rows_height: float = float(maxi(_quests.size(), 1)) * row_height
 	var shadow_height: float = LINE_HEIGHT + (8.0 + rows_height) * open
-	LoadoutStyle.draw_glow(_canvas, Vector2(WIDTH * 0.32, shadow_height * 0.5), Vector2(WIDTH * 0.85, shadow_height * 0.5 + 26.0), Color(0.0, 0.012, 0.016, 0.42 + 0.12 * open), 40)
+	LoadoutStyle.draw_glow(_canvas, Vector2(width * 0.32, shadow_height * 0.5), Vector2(width * 0.85, shadow_height * 0.5 + 26.0), Color(0.0, 0.012, 0.016, 0.42 + 0.12 * open), 40)
 	_draw_counter()
 	if open <= 0.01:
 		return
 	if _quests.is_empty():
 		var hint_alpha: float = open
-		_canvas.draw_string_outline(UiStyle.FONT_BODY, Vector2(0.0, LINE_HEIGHT + 22.0), "No orders yet", HORIZONTAL_ALIGNMENT_LEFT, WIDTH, 13, 3, Color(0, 0, 0, 0.6 * hint_alpha))
-		_canvas.draw_string(UiStyle.FONT_BODY, Vector2(0.0, LINE_HEIGHT + 22.0), "No orders yet", HORIZONTAL_ALIGNMENT_LEFT, WIDTH, 13, LoadoutStyle.with_alpha(UiStyle.TEXT_DIM, hint_alpha))
+		_canvas.draw_string_outline(UiStyle.FONT_BODY, Vector2(0.0, LINE_HEIGHT + 22.0), "No orders yet", HORIZONTAL_ALIGNMENT_LEFT, width, 13, 3, Color(0, 0, 0, 0.6 * hint_alpha))
+		_canvas.draw_string(UiStyle.FONT_BODY, Vector2(0.0, LINE_HEIGHT + 22.0), "No orders yet", HORIZONTAL_ALIGNMENT_LEFT, width, 13, LoadoutStyle.with_alpha(UiStyle.TEXT_DIM, hint_alpha))
 		return
 	for index in range(_quests.size()):
 		var row_open: float = clampf(open * 1.6 - float(index) * 0.25, 0.0, 1.0)
 		if row_open <= 0.0:
 			continue
-		_draw_row(_quests[index], LINE_HEIGHT + 8.0 + float(index) * ROW_HEIGHT - (1.0 - row_open) * 6.0, row_open)
+		_draw_row(_quests[index], LINE_HEIGHT + 8.0 + float(index) * row_height - (1.0 - row_open) * 6.0, row_open)
 
 
-## The always-visible line: research counter and one mini bar per order.
+## The always-visible line: research counter and, while the list can fold away, one mini bar per order.
 func _draw_counter() -> void:
 	var pop: float = sin(_points_pop * PI) * 0.18
-	var center: Vector2 = Vector2(10.0, LINE_HEIGHT * 0.5)
+	var center: Vector2 = Vector2(17.0 if always_open else 10.0, LINE_HEIGHT * 0.5)
 	ResearchNodeButton.draw_rp_glyph(_canvas, center, 9.0 * (1.0 + pop), Color(0.0, 0.0, 0.0, 0.6))
 	ResearchNodeButton.draw_rp_glyph(_canvas, center, 7.0 * (1.0 + pop), UiStyle.INTEL)
 	var text: String = str(_shown_points)
 	var color: Color = UiStyle.INTEL.lerp(Color.WHITE, _points_pop * 0.6)
-	_canvas.draw_string_outline(UiStyle.FONT_DISPLAY, Vector2(23.0, LINE_HEIGHT * 0.5 + 8.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, 5, Color(0, 0, 0, 0.65))
-	_canvas.draw_string(UiStyle.FONT_DISPLAY, Vector2(23.0, LINE_HEIGHT * 0.5 + 8.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, color)
+	_canvas.draw_string_outline(UiStyle.FONT_DISPLAY, Vector2(center.x + 13.0, LINE_HEIGHT * 0.5 + 8.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, 5, Color(0, 0, 0, 0.65))
+	_canvas.draw_string(UiStyle.FONT_DISPLAY, Vector2(center.x + 13.0, LINE_HEIGHT * 0.5 + 8.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, color)
 	var x: float = 23.0 + UiStyle.FONT_DISPLAY.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 14.0
+	if always_open:
+		return
 	for quest in _quests:
 		var key: String = _key(quest)
 		var status: StringName = _states.get(key, {}).get("status", &"open")
@@ -231,7 +235,7 @@ func _draw_counter() -> void:
 		var fill: float = 1.0 if status == &"failed" else float(_fills.get(key, 0.0))
 		_canvas.draw_rect(Rect2(bar.position, Vector2(bar.size.x * fill, bar.size.y)), fill_color.lerp(Color.WHITE, flash * 0.6))
 		x += MINI_BAR.x + 6.0
-	if not always_open and not _quests.is_empty():
+	if not _quests.is_empty():
 		LoadoutStyle.draw_key_chip(_canvas, Vector2(x + 6.0, LINE_HEIGHT * 0.5 - 8.0), InputDevice.prompt(&"orders_toggle"), 16.0, LoadoutStyle.with_alpha(LoadoutStyle.TEXT_MUTED, 0.5 + 0.5 * (1.0 - _open)))
 
 
@@ -241,24 +245,24 @@ func _draw_row(quest: Dictionary, y: float, alpha: float) -> void:
 	var flash: float = float(_flashes.get(key, 0.0))
 	var accent: Color = COMPLETE_COLOR if status == &"done" else (FAILED_COLOR if status == &"failed" else UiStyle.TEXT)
 	if flash > 0.0:
-		_canvas.draw_rect(Rect2(-4.0, y - 2.0, WIDTH + 8.0, ROW_HEIGHT - 2.0), LoadoutStyle.with_alpha(accent, flash * 0.18 * alpha))
+		_canvas.draw_rect(Rect2(-4.0, y - 2.0, width + 8.0, row_height - 2.0), LoadoutStyle.with_alpha(accent, flash * 0.18 * alpha))
 	var title: String = str(quest.get("title", ""))
 	var title_color: Color = COMPLETE_COLOR.lightened(0.3) if status == &"done" else (UiStyle.TEXT_MUTED if status == &"failed" else UiStyle.TEXT)
-	_canvas.draw_string_outline(UiStyle.FONT_UI, Vector2(10.0, y + 14.0), title, HORIZONTAL_ALIGNMENT_LEFT, WIDTH - 96.0, 13, 3, Color(0, 0, 0, 0.6 * alpha))
-	_canvas.draw_string(UiStyle.FONT_UI, Vector2(10.0, y + 14.0), title, HORIZONTAL_ALIGNMENT_LEFT, WIDTH - 96.0, 13, LoadoutStyle.with_alpha(title_color, alpha))
+	_canvas.draw_string_outline(UiStyle.FONT_UI, Vector2(10.0, y + 14.0), title, HORIZONTAL_ALIGNMENT_LEFT, width - 96.0, text_size, 3, Color(0, 0, 0, 0.6 * alpha))
+	_canvas.draw_string(UiStyle.FONT_UI, Vector2(10.0, y + 14.0), title, HORIZONTAL_ALIGNMENT_LEFT, width - 96.0, text_size, LoadoutStyle.with_alpha(title_color, alpha))
 	if status == &"failed":
-		var width: float = minf(UiStyle.FONT_UI.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x, WIDTH - 96.0)
-		_canvas.draw_line(Vector2(10.0, y + 9.5), Vector2(10.0 + width, y + 9.5), LoadoutStyle.with_alpha(FAILED_COLOR, 0.7 * alpha), 1.5)
+		var title_width: float = minf(UiStyle.FONT_UI.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, text_size).x, width - 96.0)
+		_canvas.draw_line(Vector2(10.0, y + 9.5), Vector2(10.0 + title_width, y + 9.5), LoadoutStyle.with_alpha(FAILED_COLOR, 0.7 * alpha), 1.5)
 	var no_hit: bool = StringName(str(quest.get("event", ""))) == &"no_hit"
 	var progress_text: String = "DONE" if status == &"done" else ("FAILED" if status == &"failed" else ("SAFE" if no_hit else "%d/%d" % [int(floor(float(quest.get("progress", 0.0)))), int(maxf(float(quest.get("target", 1.0)), 1.0))]))
 	var progress_color: Color = COMPLETE_COLOR if status == &"done" else (FAILED_COLOR if status == &"failed" else UiStyle.TEXT_DIM)
-	_canvas.draw_string_outline(UiStyle.FONT_BOLD, Vector2(WIDTH - 86.0, y + 14.0), progress_text, HORIZONTAL_ALIGNMENT_RIGHT, 44.0, 11, 3, Color(0, 0, 0, 0.6 * alpha))
-	_canvas.draw_string(UiStyle.FONT_BOLD, Vector2(WIDTH - 86.0, y + 14.0), progress_text, HORIZONTAL_ALIGNMENT_RIGHT, 44.0, 11, LoadoutStyle.with_alpha(progress_color, alpha))
+	_canvas.draw_string_outline(UiStyle.FONT_BOLD, Vector2(width - 86.0, y + 14.0), progress_text, HORIZONTAL_ALIGNMENT_RIGHT, 44.0, text_size - 2, 3, Color(0, 0, 0, 0.6 * alpha))
+	_canvas.draw_string(UiStyle.FONT_BOLD, Vector2(width - 86.0, y + 14.0), progress_text, HORIZONTAL_ALIGNMENT_RIGHT, 44.0, text_size - 2, LoadoutStyle.with_alpha(progress_color, alpha))
 	var reward: String = "+%d" % int(quest.get("reward", 0))
-	ResearchNodeButton.draw_rp_glyph(_canvas, Vector2(WIDTH - 30.0, y + 10.0), 4.5, LoadoutStyle.with_alpha(UiStyle.INTEL, alpha))
-	_canvas.draw_string_outline(UiStyle.FONT_BOLD, Vector2(WIDTH - 22.0, y + 14.0), reward, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, 3, Color(0, 0, 0, 0.6 * alpha))
-	_canvas.draw_string(UiStyle.FONT_BOLD, Vector2(WIDTH - 22.0, y + 14.0), reward, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, LoadoutStyle.with_alpha(UiStyle.INTEL, alpha))
-	var bar: Rect2 = Rect2(10.0, y + 19.0, WIDTH - 96.0, 2.0)
+	ResearchNodeButton.draw_rp_glyph(_canvas, Vector2(width - 30.0, y + 10.0), 4.5, LoadoutStyle.with_alpha(UiStyle.INTEL, alpha))
+	_canvas.draw_string_outline(UiStyle.FONT_BOLD, Vector2(width - 22.0, y + 14.0), reward, HORIZONTAL_ALIGNMENT_LEFT, -1, text_size - 1, 3, Color(0, 0, 0, 0.6 * alpha))
+	_canvas.draw_string(UiStyle.FONT_BOLD, Vector2(width - 22.0, y + 14.0), reward, HORIZONTAL_ALIGNMENT_LEFT, -1, text_size - 1, LoadoutStyle.with_alpha(UiStyle.INTEL, alpha))
+	var bar: Rect2 = Rect2(10.0, y + 6.0 + float(text_size), width - (96.0 if text_size <= 13 else 10.0), 2.0)
 	_canvas.draw_rect(bar, Color(1, 1, 1, 0.08 * alpha))
 	var fill: float = 1.0 if status == &"failed" else float(_fills.get(key, 0.0))
 	_canvas.draw_rect(Rect2(bar.position, Vector2(bar.size.x * fill, bar.size.y)), LoadoutStyle.with_alpha(accent, 0.9 * alpha))

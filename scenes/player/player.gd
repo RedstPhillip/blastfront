@@ -49,6 +49,10 @@ const SWIM_STROKE_SPEED: float = 260.0
 const BUOYANCY_SPRING: float = 70.0
 const WATER_DRAG: float = 7.0
 const SWIM_RIPPLE_INTERVAL: float = 0.32
+## The feet in the air: at this speed (px/s) the jump or fall pose is fully taken; a longer hop in one frame is a
+## respawn, not a movement.
+const AIR_POSE_SPEED: float = 420.0
+const AIR_CARRY_MAX: float = 90.0
 
 static var _body_texture_cache: Dictionary = {}
 static var _body_texture_exists_cache: Dictionary = {}
@@ -106,6 +110,8 @@ var player_color_id: StringName = &""
 
 var foot_pos_l: Vector2
 var foot_pos_r: Vector2
+## Where the body was when the feet were last placed: in the air they travel with it.
+var _feet_carried_from: Vector2 = Vector2.INF
 var bounce_t: float = 0.0
 var last_dir: float = 1.0
 var _last_visual_move_dir: float = 0.0
@@ -2042,8 +2048,19 @@ func update_visual_movement(delta: float) -> void:
 		_step_t_r = 1.0
 		var hip: Vector2 = global_position + Vector2(0.0, hip_y_offset).rotated(rotation)
 		var tuck_y: float = hover_dist * GameSettings.PLAYER_AIR_FOOT_HOVER_MULTIPLIER - air_foot_tuck_y
-		var target_l: Vector2 = hip + Vector2(-air_foot_tuck_x, tuck_y)
-		var target_r: Vector2 = hip + Vector2(air_foot_tuck_x, tuck_y)
+		var carry: Vector2 = global_position - _feet_carried_from
+		if carry.length_squared() > AIR_CARRY_MAX * AIR_CARRY_MAX:
+			carry = Vector2.ZERO
+		foot_pos_l += carry
+		foot_pos_r += carry
+		# Pushing off the legs stretch and close, falling the knees come up and the feet part for the landing.
+		var moving: Vector2 = carry / maxf(delta, 0.001)
+		var rise: float = clampf(-moving.y / AIR_POSE_SPEED, 0.0, 1.0)
+		var fall: float = clampf(moving.y / AIR_POSE_SPEED, 0.0, 1.0)
+		var spread: float = air_foot_tuck_x * (1.0 - 0.35 * rise + 0.3 * fall)
+		var trail: float = -clampf(moving.x / AIR_POSE_SPEED, -1.0, 1.0) * 5.0
+		var target_l: Vector2 = hip + Vector2(trail - spread, tuck_y + 7.0 * rise - 2.0 * fall)
+		var target_r: Vector2 = hip + Vector2(trail + spread, tuck_y + 3.5 * rise - 2.0 * fall)
 		# Sliding down or clinging to a wall: both feet braced flat against it, one above the other.
 		var wall_x: float = get_wall_contact_x()
 		if wall_x != 0.0 and (velocity.y >= 0.0 or is_wall_clinging()):
@@ -2054,6 +2071,7 @@ func update_visual_movement(delta: float) -> void:
 		foot_pos_l = foot_pos_l.lerp(target_l, delta * GameSettings.PLAYER_AIR_FOOT_LERP_SPEED)
 		foot_pos_r = foot_pos_r.lerp(target_r, delta * GameSettings.PLAYER_AIR_FOOT_LERP_SPEED)
 		bounce_t = lerp(bounce_t, 0.0, delta * GameSettings.PLAYER_BOUNCE_SPEED)
+	_feet_carried_from = global_position
 
 	var visual_direction: float = get_move_direction()
 	if control_mode == GameSettings.CONTROL_REMOTE:

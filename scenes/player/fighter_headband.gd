@@ -106,7 +106,7 @@ func _process(delta: float) -> void:
 	if _knot_world == Vector2.INF or knot.distance_to(_knot_world) > SNAP_DISTANCE * size:
 		_reset(knot, size)
 	_knot_world = knot
-	_simulate(minf(delta, 0.034), knot, size)
+	_simulate(minf(delta, 0.034), knot, size, body_sprite.global_position)
 	_pose_tails()
 	for ribbon in _ribbons:
 		ribbon.visible = true
@@ -122,10 +122,12 @@ func _reset(knot: Vector2, size: float) -> void:
 	_previous = [_tails[0].duplicate(), _tails[1].duplicate()]
 
 
-func _simulate(delta: float, knot: Vector2, size: float) -> void:
+## The cloth hangs off the back of the head: it slides around the body and never falls across the face.
+func _simulate(delta: float, knot: Vector2, size: float, body: Vector2) -> void:
 	if delta <= 0.0:
 		return
 	var keep: float = exp(-DRAG * delta)
+	var reach: float = (BODY_RADIUS + 0.8) * size
 	var wind: Vector2 = WorldConditions.wind if unit <= 1.0 else Vector2.ZERO
 	for tail in range(2):
 		var points: PackedVector2Array = _tails[tail]
@@ -147,6 +149,9 @@ func _simulate(delta: float, knot: Vector2, size: float) -> void:
 					points[index] -= fix if index == 1 else fix * 0.6
 					if index > 1:
 						points[index - 1] += fix * 0.4
+				var from_body: Vector2 = points[index] - body
+				if from_body.length_squared() < reach * reach:
+					points[index] = body + from_body.normalized() * reach
 			points[0] = knot
 		_tails[tail] = points
 		_previous[tail] = before

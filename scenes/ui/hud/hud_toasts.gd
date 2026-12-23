@@ -11,12 +11,9 @@ const MARGIN: Vector2 = Vector2(20.0, 18.0)
 const SPACING: float = 4.0
 const HOLD_SECONDS: float = 2.8
 const MAX_VISIBLE: int = 3
-## Where the stack starts while a point banner spans the top of the screen.
-const BELOW_BANNER: float = 118.0
 
 var _active: Array[Control] = []
 var _queue: Array[Dictionary] = []
-var _top: float = MARGIN.y
 
 
 static func notify(title: String, detail: String = "", color: Color = UiStyle.ACCENT, sound: StringName = &"ui_confirm") -> void:
@@ -38,15 +35,6 @@ func _ready() -> void:
 func push(title: String, detail: String, color: Color, sound: StringName) -> void:
 	_queue.append({"title": title, "detail": detail, "color": color, "sound": sound})
 	_drain()
-
-
-func set_below_banner(below: bool) -> void:
-	var top: float = BELOW_BANNER if below else MARGIN.y
-	if is_equal_approx(top, _top):
-		return
-	_top = top
-	for toast in _active:
-		_relayout(toast, true)
 
 
 func _drain() -> void:
@@ -84,7 +72,7 @@ func _retire(toast: Control) -> void:
 
 func _relayout(toast: Control, animate: bool = false) -> void:
 	var index: int = _active.find(toast)
-	var target: Vector2 = Vector2(size.x - TOAST_SIZE.x - MARGIN.x, _top + float(index) * (TOAST_SIZE.y + SPACING))
+	var target: Vector2 = Vector2(size.x - TOAST_SIZE.x - MARGIN.x, MARGIN.y + float(index) * (TOAST_SIZE.y + SPACING))
 	if not animate:
 		toast.position = target
 		return

@@ -1,8 +1,7 @@
 class_name KillCamCaption
 extends Control
 
-## The kill cam on screen: soft ink washes along the top and bottom edges (the point banner tucks into the
-## top one) and, in the bottom one, the replay's single line: a REPLAY eyebrow with the pace, the kill's name
+## The kill cam on screen: soft ink washes along the top and bottom edges and, in the bottom one, the replay's single line: a REPLAY eyebrow with the pace, the kill's name
 ## ("Ricochet · Bouncy Bullets MK III") after a tick in the killer's colour, a hairline that fills as the clip
 ## plays, and the key that skips it. No panels: washes, type and hairlines only (see LoadoutStyle).
 

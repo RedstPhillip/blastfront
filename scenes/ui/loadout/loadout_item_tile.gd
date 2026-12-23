@@ -51,6 +51,7 @@ func _ready() -> void:
 	focus_entered.connect(_on_hover_changed.bind(true))
 	focus_exited.connect(_on_hover_changed.bind(false))
 	pressed.connect(_on_pressed)
+	resized.connect(_sync_icon)
 	button_down.connect(func() -> void: _press = 1.0; set_process(true))
 	set_process(false)
 	_sync_icon()

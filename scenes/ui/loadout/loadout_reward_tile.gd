@@ -18,7 +18,10 @@ func setup_reward(kind: StringName, index: int, next_reward: Dictionary) -> void
 	reward = next_reward
 	price = int(reward.get("price", 0)) if not reward.is_empty() else -1
 	affordable = price >= 0 and OnlineMatch.get_local_coin_balance() >= price
-	setup(reward.get("item", null) if not reward.is_empty() else null)
+	var next_item: Variant = reward.get("item", null)
+	var has_twin: bool = (next_item is WeaponExtensionItem and ExtensionInventory.has_merge_partner_for_local(next_item)) \
+		or (next_item is ArmorItemData and ArmorInventory.has_merge_partner_for_local(next_item))
+	setup(next_item, false, has_twin)
 
 
 func refresh_affordability() -> void:

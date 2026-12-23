@@ -418,6 +418,7 @@ func _begin(trigger: Dictionary) -> void:
 	last_decision["played"] = true
 	last_decision["plan"] = plan.duplicate()
 	var killer_color: Color = _puppets[int(plan["killer"]) - 1].get_visual_tint()
+	get_tree().call_group(HudRoundBanner.GROUP, &"leave")
 	_caption.play(str(plan["label"]), killer_color, "B" if InputDevice.using_gamepad else "ESC")
 	_game.snap_camera_to_kill_cam()
 	GameJuice.flash(Color(1.0, 1.0, 1.0, 1.0), 0.16, 0.16)

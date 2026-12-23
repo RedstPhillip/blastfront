@@ -53,10 +53,14 @@ func _build() -> void:
 				"spread": 35.0, "speed": Vector2(40.0, 90.0), "gravity": Vector2(0, 500), "size": Vector2(0.07, 0.12),
 				"color": WorldConditions.debris_color.lightened(0.3)})
 		&"jump":
-			_emit({"amount": 7, "lifetime": 0.45, "direction": Vector2(0.0, 0.2), "spread": 95.0,
-				"speed": Vector2(50.0, 130.0), "gravity": Vector2(0, -30), "size": Vector2(0.2, 0.36), "curve": &"puff",
-				"color": WorldConditions.dust_color, "damping": Vector2(120, 220)})
-			_track(0.3)
+			# Dust rolls off to both sides along the ground and a few crumbs of it fly after the boots.
+			for side in [-1.0, 1.0]:
+				_emit({"texture": FxLib.TEX_SMOKE, "amount": 4, "lifetime": 0.5, "direction": Vector2(side, -0.12), "spread": 16.0,
+					"speed": Vector2(50.0, 150.0), "gravity": Vector2(0, -24), "size": Vector2(0.09, 0.17), "curve": &"puff",
+					"color": WorldConditions.dust_color, "damping": Vector2(160, 260), "spin": Vector2(-90, 90)})
+			_emit({"texture": FxLib.TEX_DEBRIS, "amount": 4, "lifetime": 0.4, "direction": Vector2.UP, "spread": 42.0,
+				"speed": Vector2(70.0, 170.0), "gravity": Vector2(0, 800), "size": Vector2(0.07, 0.14),
+				"color": WorldConditions.debris_color.lightened(0.12), "spin": Vector2(-400, 400)})
 		&"air_jump":
 			# A kick off thin air: a flat puff pressed downwards and a few streaks in the fighter's colour.
 			_emit({"amount": 5, "lifetime": 0.32, "direction": Vector2.DOWN, "spread": 70.0,

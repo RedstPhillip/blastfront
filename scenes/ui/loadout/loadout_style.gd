@@ -13,7 +13,7 @@ const BG_BOTTOM: Color = Color(0.035, 0.035, 0.033, 1.0)
 ## hairline, and the page's one action sits at the foot of its right-hand dock.
 const SCRIM_TOP: Color = Color(0.025, 0.026, 0.024, 0.68)
 const SCRIM_BOTTOM: Color = Color(0.012, 0.013, 0.012, 0.84)
-const WELL: Color = Color(0.0, 0.0, 0.0, 0.3)
+const WELL: Color = Color(0.022, 0.024, 0.022, 0.62)
 const WELL_RADIUS: int = 3
 const DOCK: Color = WELL
 const DOCK_WIDTH: float = 392.0

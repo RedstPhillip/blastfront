@@ -217,6 +217,37 @@ func _build_script() -> void:
 			_at(6.0, "shot", "look_a")
 			_at(9.0, "shot", "look_b")
 			_at(9.1, "quit")
+		"jump_look":
+			# One jump up close, frame by frame: the push-off, an air jump and the landing.
+			_at(0.3, "call", func(): _main._on_sandbox_requested())
+			_at(4.00, "call", func():
+				var p = get_first_node_in_group(&"game_world").get_player_by_slot(1)
+				_freeze_camera_keep_players(p.global_position + Vector2(20, -60), 2.6)
+				Input.action_press(p.jump_action))
+			for i in range(5):
+				_at(4.04 + i * 0.05, "shot", "jump_%02d" % i)
+			_at(4.30, "call", func():
+				var p = get_first_node_in_group(&"game_world").get_player_by_slot(1)
+				Input.action_release(p.jump_action)
+				p._play_air_jump_feedback())
+			for i in range(4):
+				_at(4.33 + i * 0.05, "shot", "jump_%02d" % (5 + i))
+			for i in range(9):
+				_at(4.55 + i * 0.06, "shot", "jump_%02d" % (9 + i))
+			_at(5.40, "quit")
+		"banner_look":
+			# The announcer's letters: the first round's intro and countdown, then a point won, frame by frame.
+			_at(0.3, "call", func(): root.get_node("NetworkSession").start_bot_duel(); _main.start_game())
+			_at(0.6, "call", func():
+				var banner = get_nodes_in_group(&"round_banner")[0]
+				banner.play_intro(1, 2.6, "FIRST TO 5"))
+			for i in range(14):
+				_at(0.65 + i * 0.05 if i < 8 else 1.9 + (i - 8) * 0.35, "shot", "intro_%02d" % i)
+			_at(4.4, "call", func():
+				get_first_node_in_group(&"game_world").point_awarded.emit(1))
+			for i in range(5):
+				_at([4.5, 4.6, 4.9, 6.15, 6.25][i], "shot", "point_%02d" % i)
+			_at(6.5, "quit")
 		"victory":
 			_at(0.3, "call", func(): root.get_node("NetworkSession").start_bot_duel(); _main.start_game())
 			_at(3.5, "call", func():
